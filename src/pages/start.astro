@@ -1,0 +1,112 @@
+---
+import Base from "../layouts/Base.astro";
+import { brand } from "../config.js";
+---
+<Base title={`ورود به پنل، ${brand}`} description="پنل معلم خودت رو بساز یا وارد پنل نمونه شو." cls="auth">
+  <main class="auth-grid">
+    <section class="auth-side">
+      <a class="logo" href="./"><i></i><span>{brand}</span></a>
+      <div>
+        <h1>هر معلم، پنل و لینک خودش</h1>
+        <p>حساب بساز، لینک اختصاصی‌ت رو بگیر و به شاگردهات بده. از همون لحظه پیام‌هاشون دسته‌بندی‌شده می‌رسه به پنلت.</p>
+      </div>
+      <ul>
+        <li>صندوق ورودی با دسته‌بندی و جواب یک‌جا</li>
+        <li>بانک جواب عمومی و پرسش‌های پرتکرار</li>
+        <li>دیوار نتایج و ساعت پاسخ‌گویی</li>
+      </ul>
+    </section>
+
+    <section class="auth-main">
+      <div class="auth-box">
+        <div class="seg" role="tablist">
+          <button type="button" role="tab" id="tab-up" aria-selected="true">ساخت پنل</button>
+          <button type="button" role="tab" id="tab-in" aria-selected="false">ورود</button>
+        </div>
+
+        <form id="up" novalidate>
+          <h2>پنل خودت رو بساز</h2>
+          <label>نام نمایشی<input id="u-name" placeholder="مثلاً استاد رضایی" autocomplete="name" /></label>
+          <label>درس<input id="u-subject" placeholder="مثلاً زبان، ریاضی یا گیتار" /></label>
+          <label>لینک اختصاصی
+            <span class="slug" dir="ltr"><span id="host"></span><input id="u-slug" placeholder="rezaei" autocomplete="off" spellcheck="false" /></span>
+            <small class="muted">فقط حروف انگلیسی کوچک، عدد و خط تیره. ۳ تا ۲۰ حرف.</small>
+          </label>
+          <p class="err" id="u-err" role="alert"></p>
+          <button class="btn pri lg" type="submit">ساخت پنل</button>
+          <p class="fine">این نسخه دمو است: رمز عبور و پیامک تأیید نداره و حساب فقط توی همین مرورگر ساخته می‌شه.</p>
+        </form>
+
+        <div id="in" hidden>
+          <h2>ورود به پنل</h2>
+          <p class="muted">توی دمو، ورود بدون رمز است. یکی از حساب‌ها رو انتخاب کن.</p>
+          <ul class="accts" id="accts"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script is:inline src="store.js"></script>
+  <script is:inline>
+    const { h, icon, avatar, fa } = CY;
+    let d = CY.db();
+    const $ = (id) => document.getElementById(id);
+    if (d.session && d.teachers.some((t) => t.id === d.session) && !location.hash) location.replace("panel");
+    $("host").textContent = location.host + location.pathname.replace(/[^/]*$/, "") + "t?id=";
+    document.querySelectorAll(".logo i").forEach((i) => { i.innerHTML = icon("inbox", 16); });
+
+    function tab(up) {
+      $("tab-up").setAttribute("aria-selected", String(up)); $("tab-in").setAttribute("aria-selected", String(!up));
+      $("up").hidden = !up; $("in").hidden = up;
+    }
+    $("tab-up").onclick = () => tab(true);
+    $("tab-in").onclick = () => tab(false);
+    if (location.hash === "#login") tab(false);
+
+    $("accts").innerHTML = h`${d.teachers.map((t) => h`<li><button type="button" data-id="${t.id}">${avatar(t.name, 42)}<span><b>${t.name}</b><small>${t.subject} · ${fa(d.msgs.filter((m) => m.tid === t.id && m.status === "new").length)} پیام باز</small></span>${icon("back")}</button></li>`)}`;
+    $("accts").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      d = CY.db(); d.session = b.dataset.id; CY.save(d); location.href = "panel";
+    });
+
+    $("u-slug").addEventListener("input", (e) => { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""); });
+    $("up").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = (id) => $(id).value.trim(), fail = (m, id) => { $("u-err").textContent = m; $(id).focus(); };
+      if (!v("u-name")) return fail("نام نمایشی رو بنویس.", "u-name");
+      if (!v("u-subject")) return fail("درس رو بنویس.", "u-subject");
+      if (!/^[a-z0-9-]{3,20}$/.test(v("u-slug"))) return fail("لینک باید ۳ تا ۲۰ حرف انگلیسی کوچک، عدد یا خط تیره باشه.", "u-slug");
+      d = CY.db();
+      if (d.teachers.some((t) => t.slug === v("u-slug"))) return fail("این لینک قبلاً گرفته شده.", "u-slug");
+      CY.signup(d, { name: v("u-name"), subject: v("u-subject"), slug: v("u-slug") });
+      location.href = "panel";
+    });
+  </script>
+
+  <style is:global>
+    .auth-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);min-height:100vh}
+    .auth-side{background:var(--night);color:#fff;padding:40px clamp(24px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:32px;background-image:radial-gradient(700px 500px at 100% 0%,rgba(106,69,245,.65),transparent 65%),radial-gradient(500px 400px at 0% 100%,rgba(211,245,90,.14),transparent 70%)}
+    .auth-side h1{font-size:clamp(1.6rem,3vw,2.3rem);font-weight:800}
+    .auth-side p{color:#c1bdd2;margin-top:12px;max-width:42ch}
+    .auth-side ul{display:grid;gap:10px}
+    .auth-side li{display:flex;gap:10px;align-items:center;color:#e9e6f5;font-size:.94rem}
+    .auth-side li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);flex:none}
+    .auth-main{display:grid;place-items:center;padding:32px 20px}
+    .auth-box{width:min(420px,100%);display:grid;gap:22px}
+    .auth-box h2{font-size:1.35rem;font-weight:800}
+    .auth-box form,#in{display:grid;gap:14px}
+    .seg{display:flex;background:var(--line);border-radius:12px;padding:4px}
+    .seg button{flex:1;border:0;background:none;padding:7px;border-radius:9px;font-weight:600;color:var(--muted)}
+    .seg button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+    .slug{display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding-inline-start:12px;font-weight:400;color:var(--muted);overflow:hidden}
+    .slug:focus-within{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-soft)}
+    .slug input{border:0!important;box-shadow:none!important;padding-inline-start:2px!important;color:var(--ink);min-width:0}
+    .fine{font-size:.78rem;color:var(--muted)}
+    .accts{display:grid;gap:8px}
+    .accts button{width:100%;display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:start}
+    .accts button:hover{border-color:var(--pri)}
+    .accts span:not(.av){flex:1;display:grid;line-height:1.5}.accts small{color:var(--muted)}
+    .accts .ic{transform:scaleX(-1);color:var(--muted)}
+    @media (max-width:820px){.auth-grid{grid-template-columns:1fr}.auth-side{padding-block:28px}.auth-side ul{display:none}}
+  </style>
+</Base>

@@ -1,0 +1,220 @@
+---
+import Base from "../layouts/Base.astro";
+import { brand } from "../config.js";
+---
+<Base title={`ارسال پیام به معلم، ${brand}`} description="سوال، نتیجه یا درخواست ثبت‌نامت رو از همین صفحه برای معلم بفرست." cls="tp">
+  <div id="root"></div>
+  <footer class="tp-foot"><a class="logo" href="./"><i></i><span>{brand}</span></a><span>ساخته‌شده با {brand}</span></footer>
+
+  <script is:inline src="store.js"></script>
+  <script is:inline>
+    const { fa, h, icon, kinds, grades, send, first, lastT, away, ago, code, avatar, words, toast } = CY;
+    let d = CY.db();
+    const slug = new URLSearchParams(location.search).get("id");
+    const T = d.teachers.find((t) => t.slug === slug);
+    const $ = (id) => document.getElementById(id);
+    const st = { tab: "new", kind: "q", sent: null, saved: {} };
+    const myMsgs = () => d.msgs.filter((m) => m.tid === T.id && m.me).sort((a, b) => b.at - a.at);
+    const bank = () => d.msgs.filter((m) => m.tid === T.id && m.pub && lastT(m));
+    const wallList = () => d.msgs.filter((m) => m.tid === T.id && m.wall);
+
+    const COPY = {
+      q: { text: "سوالت رو بنویس", ph: "هر چی دقیق‌تر بنویسی، جواب بهتری می‌گیری.", file: "عکس سوال (اختیاری)" },
+      result: { text: "اگه حرفی داری بنویس (اختیاری)", ph: "", file: "عکس یا PDF کارنامه" },
+      pay: { text: "درخواستت رو بنویس", ph: "", file: "رسید پرداخت (اختیاری)" },
+      other: { text: "پیامت رو بنویس", ph: "", file: "پیوست (اختیاری)" }
+    };
+
+    function directory() {
+      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>معلم‌ها</h1><p class="muted">این صفحه‌ی دمو است. یکی از معلم‌های نمونه رو انتخاب کن.</p>
+        <ul class="dir">${d.teachers.map((t) => h`<li><a href="t?id=${t.slug}">${avatar(t.name, 44)}<span><b>${t.name}</b><small>${t.subject}</small></span>${icon("back")}</a></li>`)}</ul></section></main>`;
+    }
+
+    function suggest() {
+      const box = $("sg");
+      if (!box) return;
+      const text = $("f-text").value, topic = st.kind === "q" && $("f-topic") ? $("f-topic").value : "";
+      const w = words(text);
+      const pool = [
+        ...bank().map((m) => ({ q: first(m), a: lastT(m).t, topic: m.topic, src: "جواب معلم به یک سوال مشابه" })),
+        ...T.faq.map((f) => ({ q: f.q, a: f.a, topic: "", src: "پرسش پرتکرار" }))
+      ];
+      let hits = pool.map((p) => ({ p, s: w.filter((x) => (p.q + " " + p.a).includes(x)).length + (topic && p.topic === topic ? 1 : 0) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.p);
+      if (!hits.length && st.kind !== "q" && st.kind !== "result") hits = T.faq.slice(0, 3).map((f) => ({ q: f.q, a: f.a, src: "پرسش پرتکرار" }));
+      if (st.kind === "result") hits = [];
+      box.hidden = !hits.length;
+      box.innerHTML = hits.length ? h`<b>${icon("zap", 16)}شاید جوابت همین‌جا باشه</b>
+        ${hits.map((x) => h`<details><summary>${x.q}</summary><p>${x.a}</p><div class="row"><small class="muted">${x.src}</small><button class="btn sm" type="button" data-act="solved">${icon("check", 14)}جوابمو گرفتم</button></div></details>`)}` : "";
+    }
+
+    function vNew() {
+      if (st.sent) {
+        const a = away(T);
+        return h`<section class="card done" tabindex="-1" id="done"><span class="okic">${icon("check", 26)}</span><h2>رسید دست ${T.name}</h2>
+          <p>کد پیگیری: <b class="num">${code(st.sent.id)}</b></p>
+          <p class="muted">${a || "معمولاً تا آخر همون روز جواب می‌گیری. لازم نیست جای دیگه‌ای هم بفرستی."}</p>
+          <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div></section>`;
+      }
+      const c = COPY[st.kind], s = st.saved;
+      return h`<form class="card compose" id="f" novalidate>
+        <div class="kinds" role="radiogroup" aria-label="نوع پیام">
+          ${Object.keys(kinds).map((k) => h`<label class="kind ${k}"><input type="radio" name="kind" value="${k}" ${k === st.kind ? "checked" : ""} /><i>${icon(k, 20)}</i><b>${kinds[k].label}</b><small>${kinds[k].hint}</small></label>`)}
+        </div>
+        <div class="two"><label>نام و نام خانوادگی<input id="f-name" autocomplete="name" value="${s.name || ""}" /></label>
+          <label>سطح یا پایه<select id="f-grade">${(T.levels && T.levels.length ? T.levels : grades).map((g) => h`<option ${g === s.grade ? "selected" : ""}>${g}</option>`)}</select></label></div>
+        ${st.kind === "q" && T.topics.length ? h`<label>مبحث<select id="f-topic">${T.topics.map((t) => h`<option>${t}</option>`)}<option value="">نمی‌دونم / بقیه</option></select></label>` : ""}
+        ${st.kind === "result" ? h`<div class="two"><label>کدوم آزمون؟<input id="f-exam" placeholder="مثلاً آزمون پایان دوره" /></label><label>نتیجه<input id="f-score" placeholder="مثلاً ۱۸ از ۲۰" /></label></div>` : ""}
+        <label>${c.text}<textarea id="f-text" placeholder="${c.ph}"></textarea></label>
+        <div class="sg" id="sg" hidden></div>
+        <label>${c.file}<input id="f-file" type="file" accept="image/*,.pdf" /><small class="muted">توی دمو فایل جایی فرستاده نمی‌شه؛ فقط اسمش ثبت می‌شه.</small></label>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn pri lg" type="submit">${icon("send", 18)}بفرست برای ${T.name}</button>
+      </form>`;
+    }
+    function vMine() {
+      const list = myMsgs();
+      if (!list.length) return h`<div class="card empty"><b>هنوز چیزی نفرستادی</b><span>جواب پیام‌هات همین‌جا میاد.</span></div>`;
+      return h`<ul class="mine">${list.map((m) => h`<li class="card">
+        <div class="top"><span class="tag ${m.kind}">${kinds[m.kind].label}</span><span class="tag ${m.status === "new" ? "new" : "ok"}">${m.status === "new" ? "در صف" : "جواب داده شد"}</span><small class="muted num">${code(m.id)}</small></div>
+        ${m.kind === "result" ? h`<p class="sc"><b>${m.score}</b> · ${m.exam}</p>` : ""}
+        <div class="thread">${m.thread.map((x, i) => (x.t || (i === 0 && m.file)) ? h`<div class="bub ${x.f === "s" ? "t" : "s"}">${x.t}${i === 0 && m.file ? h`<span class="file">${icon("clip", 13)}${m.file}</span>` : ""}<small>${x.f === "t" ? T.name + " · " : ""}${ago(x.at)}</small></div>` : "")}</div>
+        ${lastT(m) ? h`<form class="follow" data-id="${m.id}"><input name="t" placeholder="ادامه‌ی همین گفت‌وگو…" aria-label="ادامه‌ی گفت‌وگو" /><button class="btn icon pri" type="submit" aria-label="بفرست">${icon("send", 16)}</button></form>` : ""}
+      </li>`)}</ul>`;
+    }
+    function vBank() {
+      const list = bank();
+      return h`<label class="search card"><span class="sr">جست‌وجو</span>${icon("search", 16)}<input id="bq" type="search" placeholder="توی سوال‌های جواب‌داده‌شده بگرد…" /></label>
+        <div id="bl">${bankList(list)}</div>
+        <section class="card pad"><h2>پرسش‌های پرتکرار</h2>${T.faq.map((f) => h`<details class="qa"><summary>${f.q}</summary><p>${f.a}</p></details>`)}</section>`;
+    }
+    const bankList = (list) => list.length ? h`<ul class="bank">${list.map((m) => h`<li class="card"><span class="tag q">${m.topic || "سوال درسی"}</span><b>${first(m)}</b><p>${lastT(m).t}</p></li>`)}</ul>` : h`<div class="card empty"><b>چیزی پیدا نشد</b><span>سوالت رو از بخش «پیام جدید» بپرس.</span></div>`;
+    function vWall() {
+      const list = wallList();
+      return list.length ? h`<div class="wall">${list.map((m) => h`<div class="card res"><div class="rk">${m.score}</div><b>${m.name}</b><small class="muted">${[m.exam, m.grade].filter(Boolean).join(" · ")}</small>${first(m) ? h`<p>«${first(m)}»</p>` : ""}</div>`)}</div>` : h`<div class="card empty"><b>هنوز نتیجه‌ای این‌جا نیست</b></div>`;
+    }
+
+    function draw() {
+      const a = away(T), mineN = myMsgs().length;
+      const TABS = [["new", "پیام جدید"], ["mine", "پیام‌های من" + (mineN ? " " + fa(mineN) : "")], ["bank", "بانک جواب"], ["wall", "دیوار نتایج"]];
+      const V = { new: vNew, mine: vMine, bank: vBank, wall: vWall };
+      $("root").innerHTML = h`
+        <header class="tp-hero"><div class="tp-in">
+          ${avatar(T.name, 72)}
+          <div><h1>${T.name}</h1><p class="sub">${T.subject}</p><p class="bio">${T.bio}</p>
+            <span class="pill ${a ? "off" : ""}"><i></i>${a ? "الان پاسخ‌گو نیست" : "پاسخ‌گو · ساعت " + fa(T.from) + " تا " + fa(T.to)}</span></div>
+        </div></header>
+        <main class="tp-main">
+          <div class="tabs" role="tablist">${TABS.map(([k, l]) => h`<button type="button" role="tab" data-act="tab" data-t="${k}" aria-selected="${st.tab === k}">${l}</button>`)}</div>
+          ${a && st.tab === "new" && !st.sent ? h`<p class="awaybar">${icon("clock", 16)}${a}</p>` : ""}
+          ${V[st.tab]()}
+        </main>`;
+      suggest();
+    }
+
+    function submit(f) {
+      const v = (id) => ($(id) ? $(id).value.trim() : "");
+      const fail = (msg, id) => { $("err").textContent = msg; $(id).focus(); };
+      if (!v("f-name")) return fail("اسمت رو بنویس.", "f-name");
+      if (st.kind === "result") {
+        if (!v("f-exam")) return fail("بنویس کدوم آزمون.", "f-exam");
+        if (!v("f-score")) return fail("نتیجه رو بنویس.", "f-score");
+      } else if (!v("f-text")) return fail("متن پیام خالیه.", "f-text");
+      const file = $("f-file").files[0];
+      st.saved = { name: v("f-name"), grade: $("f-grade").value };
+      d = CY.db();
+      st.sent = send(d, T.id, { kind: st.kind, name: v("f-name"), grade: $("f-grade").value, text: v("f-text"), topic: v("f-topic"), exam: v("f-exam"), score: v("f-score"), file: file ? file.name : "" });
+      draw(); $("done").focus();
+    }
+
+    document.querySelectorAll(".logo i").forEach((i) => { i.innerHTML = icon("inbox", 13); });
+    if (!T) directory();
+    else {
+      document.title = T.name + "، " + T.subject;
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]"); if (!b) return;
+        const a = b.dataset.act;
+        if (a === "tab") { st.tab = b.dataset.t; st.sent = null; draw(); }
+        else if (a === "again") { st.sent = null; draw(); }
+        else if (a === "solved") { d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); t.saved++; CY.save(d); toast("عالیه! اگه باز هم سوالی بود همین‌جا بپرس."); $("f-text").value = ""; suggest(); }
+      });
+      document.addEventListener("change", (e) => {
+        if (e.target.name === "kind") { st.saved = { name: $("f-name").value, grade: $("f-grade").value }; st.kind = e.target.value; draw(); document.querySelector('input[name=kind]:checked').focus(); }
+        else if (e.target.id === "f-topic") suggest();
+      });
+      let tm;
+      document.addEventListener("input", (e) => {
+        if (e.target.id === "f-text") { clearTimeout(tm); tm = setTimeout(suggest, 200); }
+        else if (e.target.id === "bq") { const q = e.target.value.trim(); $("bl").innerHTML = bankList(bank().filter((m) => !q || (first(m) + " " + lastT(m).t + " " + m.topic).includes(q))); }
+      });
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (e.target.id === "f") return submit(e.target);
+        if (e.target.classList.contains("follow")) {
+          const text = e.target.t.value.trim(); if (!text) return;
+          d = CY.db(); const m = d.msgs.find((x) => x.id === +e.target.dataset.id);
+          m.thread.push({ f: "s", t: text, at: Date.now() }); m.status = "new"; CY.save(d); draw(); toast("فرستاده شد.");
+        }
+      });
+      window.addEventListener("storage", () => { d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) Object.assign(T, t); if (st.tab !== "new" || st.sent) draw(); });
+      draw();
+    }
+  </script>
+
+  <style is:global>
+    .tp-hero{background:var(--night);color:#fff;padding:36px 16px 64px;background-image:radial-gradient(700px 260px at 80% -20%,rgba(106,69,245,.6),transparent 70%)}
+    .tp-in{max-width:640px;margin:0 auto;display:flex;gap:16px;align-items:flex-start}
+    .tp-in .av{box-shadow:0 0 0 3px rgba(255,255,255,.14)}
+    .tp-hero h1{font-size:1.5rem;font-weight:800}
+    .tp-hero .sub{color:var(--lime);font-weight:600;font-size:.9rem}
+    .tp-hero .bio{color:#c1bdd2;font-size:.92rem;margin-top:4px;max-width:46ch}
+    .pill{display:inline-flex;align-items:center;gap:7px;margin-top:10px;background:rgba(255,255,255,.1);border-radius:999px;padding:2px 12px;font-size:.78rem;font-weight:600}
+    .pill i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+    .pill.off i{background:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.25)}
+    .tp-main{max-width:640px;margin:-36px auto 0;padding:0 16px 48px;display:grid;gap:14px}
+    .tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;box-shadow:var(--sh);overflow-x:auto;scrollbar-width:none}
+    .tabs button{flex:1;border:0;background:none;padding:8px 10px;border-radius:10px;font-weight:600;font-size:.88rem;color:var(--muted);white-space:nowrap}
+    .tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+    .awaybar{display:flex;gap:8px;align-items:flex-start;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:.88rem;font-weight:500}
+    .awaybar .ic{margin-top:4px}
+    .compose,.pad{padding:20px;display:grid;gap:14px}
+    .pad h1{font-size:1.3rem}.pad h2{font-size:1rem}
+    .kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .kind{position:relative;display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;border:1.5px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;font-weight:400}
+    .kind input{position:absolute;opacity:0}
+    .kind i{grid-row:span 2;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri)}
+    .kind.result i{background:var(--ok-soft);color:var(--ok)}.kind.pay i{background:var(--warn-soft);color:var(--warn)}.kind.other i{background:var(--blue-soft);color:var(--blue)}
+    .kind b{font-size:.95rem;color:var(--ink);line-height:1.5}.kind small{color:var(--muted);font-size:.76rem;font-weight:400}
+    .kind:has(input:checked){border-color:var(--pri);background:#faf8ff;box-shadow:0 0 0 3px var(--pri-soft)}
+    .kind:has(input:focus-visible){outline:2px solid var(--pri);outline-offset:2px}
+    .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .sg{background:var(--pri-soft);border-radius:14px;padding:12px 14px;display:grid;gap:4px}
+    .sg>b{display:flex;gap:6px;align-items:center;color:var(--pri2);font-size:.9rem}
+    .sg details,.qa{border-top:1px solid rgba(106,69,245,.15);padding-block:8px}
+    .qa{border-color:var(--line2)}
+    .sg summary,.qa summary{cursor:pointer;font-weight:600;font-size:.9rem}
+    .sg details p,.qa p{font-size:.9rem;color:var(--ink2);padding-block:6px}
+    .done{padding:32px 20px;display:grid;gap:8px;justify-items:center;text-align:center}
+    .done:focus{outline:0}.done .row{justify-content:center;margin-top:8px}
+    .okic{width:56px;height:56px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center}
+    .done h2{font-size:1.3rem;font-weight:800}
+    .mine,.bank{display:grid;gap:12px}
+    .mine li{padding:16px;display:grid;gap:12px}
+    .mine .top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mine .top small{margin-inline-start:auto}
+    .mine .bub.s{background:var(--line2);border:0}
+    .sc b{color:var(--ok)}
+    .follow{display:flex;gap:8px}
+    .bank li{padding:16px;display:grid;gap:4px;justify-items:start}
+    .bank p{color:var(--ink2);font-size:.92rem}
+    .search{display:flex;align-items:center;gap:8px;padding-inline:14px;color:var(--muted)}
+    .search input{border:0!important;box-shadow:none!important;padding-inline:0!important;background:none!important}
+    .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+    .res{padding:18px;display:grid;gap:2px}.res .rk{font-size:1.25rem;font-weight:800;color:var(--ok)}.res p{font-size:.86rem;color:var(--ink2);margin-top:6px}
+    .dir{display:grid;gap:8px}
+    .dir a{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px}
+    .dir a:hover{border-color:var(--pri)}.dir span:not(.av){flex:1;display:grid;line-height:1.5}.dir small{color:var(--muted)}.dir .ic{transform:scaleX(-1);color:var(--muted)}
+    .tp-foot{max-width:640px;margin:0 auto;padding:0 16px 32px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.8rem}
+    .tp-foot .logo{font-size:.95rem}.tp-foot .logo i{width:20px;height:20px;border-radius:6px}
+    @media (max-width:460px){.two{grid-template-columns:1fr}.kind{grid-template-columns:1fr;justify-items:start;gap:6px}.kind i{grid-row:auto}}
+  </style>
+</Base>

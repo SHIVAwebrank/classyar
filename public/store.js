@@ -1,0 +1,188 @@
+// داده‌ی مشترک دمو (چند معلم، هر کدام با پنل خودش).
+// همه‌چیز فقط در localStorage همین مرورگر می‌ماند.
+(function () {
+  const KEY = "cy_v3";
+  const M = 6e4, H = 36e5, D = 864e5;
+  const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => map[c]);
+
+  // قالب HTML امن: هر مقدار به‌صورت پیش‌فرض escape می‌شود.
+  class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
+  const raw = (s) => new Raw(String(s));
+  const one = (v) => (v instanceof Raw ? v.s : v == null ? "" : esc(v));
+  const h = (s, ...v) => new Raw(s.reduce((a, x, i) => a + x + (i < v.length ? (Array.isArray(v[i]) ? v[i].map(one).join("") : one(v[i])) : ""), ""));
+
+  const P = {
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
+    users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+    archive: '<path d="M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+    check: '<path d="m5 12 5 5L20 7"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    clip: '<path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    back: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    q: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h0"/>',
+    result: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    pay: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
+    other: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1-4.5A8 8 0 1 1 21 12z"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>'
+  };
+  const icon = (n, size) => raw('<svg class="ic" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || "") + "</svg>");
+
+  const kinds = {
+    q: { label: "سوال درسی", hint: "یه سوال از درس یا تمرین" },
+    result: { label: "کارنامه و نتیجه", hint: "نمره، مدرک یا پیشرفتت" },
+    pay: { label: "ثبت‌نام و پرداخت", hint: "شهریه، قسط، رسید" },
+    other: { label: "بقیه", hint: "هر چیز دیگه" }
+  };
+  const grades = ["مبتدی", "متوسط", "پیشرفته"];
+  const days = ["ی", "د", "س", "چ", "پ", "ج", "ش"];
+
+  const defFaq = () => [
+    { q: "هزینه‌ی کلاس چقدره و قسطی هم می‌شه؟", a: "شهریه‌ی هر دوره توی صفحه‌ی ثبت‌نام نوشته شده. پرداخت نقدی، دو قسط و سه قسط داریم." },
+    { q: "ثبت‌نام تا کی بازه؟", a: "تا شروع جلسه‌ی سوم هر دوره می‌تونی ثبت‌نام کنی. جلسه‌های قبلی ضبط‌شده در اختیارت قرار می‌گیره." },
+    { q: "کلاس آنلاینه یا حضوری؟", a: "هر دو. لینک کلاس آنلاین قبل از هر جلسه فرستاده می‌شه." }
+  ];
+  const defQuick = () => [
+    "این رو اول جلسه‌ی بعد با هم حل می‌کنیم.",
+    "جوابش توی جزوه‌ی همین مبحث هست؛ بخش تمرین‌های حل‌شده رو ببین.",
+    "آفرین، خیلی خوشحال شدم. همین مسیر رو ادامه بده.",
+    "رسیدت رسید و ثبت‌نامت تأیید شد."
+  ];
+
+  function seed() {
+    const now = Date.now();
+    let id = 1000;
+    const msgs = [];
+    const add = (tid, kind, name, grade, back, text, x) => {
+      x = x || {};
+      const at = now - back;
+      const thread = [{ f: "s", t: text, at }];
+      if (x.reply) thread.push({ f: "t", t: x.reply[0], at: at + x.reply[1] });
+      msgs.push({ id: ++id, tid, kind, name, grade, at, topic: x.topic || "", exam: x.exam || "", score: x.score || "", file: x.file || "", status: x.reply ? "answered" : "new", star: !!x.star, wall: !!x.wall, pub: !!x.pub, me: !!x.me, thread });
+    };
+    const W = "رایتینگ", G = "گرامر";
+    add("t1", "q", "سارا احمدی", "متوسط", 12 * M, "توی تمرین ۴ این هفته، مقدمه رو باید با نظر خودم شروع کنم یا با بازنویسی صورت سوال؟", { topic: W });
+    add("t1", "q", "امیرحسین کریمی", "متوسط", 25 * M, "تمرین ۴ رو نوشتم ولی به ۲۵۰ کلمه نمی‌رسه. عکسش رو فرستادم.", { topic: W, file: "tamrin-4.jpg", star: true });
+    add("t1", "result", "نیلوفر حسینی", "پیشرفته", 40 * M, "از ۵٫۵ رسیدم به ۷. ممنونم بابت جلسه‌های مرور.", { exam: "آزمون آزمایشی این ماه", score: "نمره‌ی ۷", file: "karname.jpg" });
+    add("t1", "q", "مهسا رضایی", "متوسط", 55 * M, "برای تمرین ۴ می‌شه یه نمونه‌ی مقدمه بذارید؟ نمی‌دونم از کجا شروع کنم.", { topic: W });
+    add("t1", "pay", "علی اکبری", "مبتدی", 2 * H, "قسط دوم رو واریز کردم. رسید پیوسته.", { file: "resid.jpg" });
+    add("t1", "q", "زهرا مرادی", "مبتدی", 3 * H, "فرق حال کامل و گذشته‌ی ساده رو با یه مثال می‌گید؟", { topic: G });
+    add("t1", "q", "محمد رحیمی", "متوسط", 4 * H, "تمرین ۴: نتیجه‌گیری باید چند جمله باشه؟", { topic: W });
+    add("t1", "result", "پارسا نوری", "پیشرفته", 5 * H, "", { exam: "آزمون پایان دوره", score: "۹۲ از ۱۰۰", file: "karname.pdf" });
+    add("t1", "other", "فاطمه صادقی", "مبتدی", 7 * H, "ویدیوی جلسه‌ی چهارم برای من باز نمی‌شه.");
+    add("t1", "q", "رضا قاسمی", "مبتدی", 9 * H, "جمله‌های شرطی نوع دوم رو کی باید استفاده کنیم؟", { topic: G });
+    add("t1", "q", "شما (نمونه)", "متوسط", D + 2 * H, "لغت‌های جدید رو چطور مرور کنم که یادم نره؟", { topic: "لغت", me: true, pub: true, reply: ["هر لغت رو توی یه جمله‌ی خودت بنویس و با فاصله مرورش کن: فردا، سه روز بعد، یک هفته بعد. فهرست مرور هر جلسه توی جزوه هست.", 3 * H] });
+    add("t1", "result", "هانیه شریفی", "پیشرفته", D + 6 * H, "بالاخره نمره‌ای که می‌خواستم رو گرفتم.", { exam: "آزمون اصلی", score: "نمره‌ی ۷٫۵", wall: true, file: "karname.jpg", reply: ["آفرین، خیلی خوشحال شدم.", 40 * M] });
+    add("t1", "q", "کیان موسوی", "متوسط", 2 * D + H, "برای مکالمه، حفظ کردن جمله‌های آماده خوبه؟", { topic: "مکالمه", pub: true, reply: ["حفظ کردن جمله‌ی کامل نه؛ ولی الگوها و عبارت‌های کوتاه رو یاد بگیر و با حرف‌های خودت پرشون کن. این‌طوری طبیعی‌تر حرف می‌زنی.", 5 * H] });
+    add("t1", "pay", "یاسمن طاهری", "مبتدی", 2 * D + 4 * H, "می‌شه شهریه رو سه قسط بدم؟", { reply: ["بله، از صفحه‌ی ثبت‌نام طرح سه قسط رو انتخاب کن.", 2 * H] });
+    add("t1", "q", "آرش نیک‌پور", "مبتدی", 3 * D + 2 * H, "برای تقویت شنیداری از کجا شروع کنم؟", { topic: "شنیداری", pub: true, reply: ["با فایل‌های کوتاه هم‌سطح خودت شروع کن. بار اول بدون متن گوش بده، بار دوم با متن، بار سوم هم‌زمان باهاش تکرار کن.", 6 * H] });
+    add("t1", "result", "ملیکا جعفری", "متوسط", 3 * D + 5 * H, "", { exam: "آزمون تعیین سطح", score: "از مبتدی به متوسط", wall: true, reply: ["عالیه، ادامه بده.", H] });
+    add("t1", "other", "سینا عباسی", "متوسط", 4 * D + 3 * H, "جزوه‌ی فصل سه رو از کجا بگیرم؟", { reply: ["توی صفحه‌ی درس‌ها، بخش فایل‌ها.", 90 * M] });
+    add("t1", "q", "ترانه کاظمی", "مبتدی", 5 * D + H, "زمان آینده‌ی کامل توی آزمون میاد؟", { topic: G, reply: ["در حد تشخیص بله؛ ساختنش رو توی سطح بعد کار می‌کنیم.", 4 * H] });
+    add("t1", "q", "بهراد سلیمانی", "پیشرفته", 6 * D + 2 * H, "برای متن‌های طولانی وقت کم میارم. چی کار کنم؟", { topic: "درک مطلب", reply: ["اول سوال‌ها رو بخون، بعد متن رو. جلسه‌ی بعد روش مرور سریع رو با هم تمرین می‌کنیم.", 7 * H] });
+
+    add("t2", "q", "نگار فتحی", "یازدهم", 30 * M, "حد تابع کسری وقتی صورت و مخرج هر دو صفر می‌شن رو چطور حل کنیم؟", { topic: "حد و پیوستگی" });
+    add("t2", "result", "امید صالحی", "دوازدهم", 3 * H, "", { exam: "آزمون آزمایشی این ماه", score: "ریاضی ۵۸٪" });
+    add("t2", "q", "دنیا رستمی", "دوازدهم", D, "مشتق تابع مرکب رو با مثال می‌گید؟", { topic: "مشتق", pub: true, reply: ["مشتق بیرونی ضرب در مشتق درونی. مثال‌هاش توی جزوه‌ی مشتق هست.", 2 * H] });
+
+    add("t3", "q", "مانی شکوهی", "مبتدی", 50 * M, "موقع عوض کردن آکورد دستم جا می‌مونه. تمرین خاصی داره؟", { topic: "آکورد" });
+    add("t3", "other", "الناز پاکزاد", "متوسط", 6 * H, "می‌شه جلسه‌ی این هفته رو جابه‌جا کنیم؟");
+    add("t3", "result", "سپهر دانش", "متوسط", 2 * D, "قطعه‌ی این ماه رو کامل زدم.", { exam: "اجرای پایان ماه", score: "قطعه‌ی کامل، بدون توقف", wall: true, file: "ejra.mp4", reply: ["خیلی خوب بود. ماه بعد یه قطعه‌ی سخت‌تر برمی‌داریم.", 3 * H] });
+
+    const bio = "سوال، نتیجه یا هر چیزی درباره‌ی کلاس رو از همین‌جا بفرست تا گم نشه.";
+    return {
+      v: 3,
+      session: null,
+      teachers: [
+        { id: "t1", slug: "zaban", name: "استاد نمونه", subject: "زبان انگلیسی", bio, topics: [W, G, "لغت", "مکالمه", "شنیداری", "درک مطلب"], levels: ["مبتدی", "متوسط", "پیشرفته"], faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 14, created: now - 30 * D },
+        { id: "t2", slug: "riazi", name: "خانم نمونه", subject: "ریاضی", bio, topics: ["حد و پیوستگی", "مشتق", "انتگرال", "احتمال"], levels: ["دهم", "یازدهم", "دوازدهم"], faq: defFaq(), quick: defQuick(), from: 9, to: 20, quiet: false, saved: 3, created: now - 12 * D },
+        { id: "t3", slug: "gitar", name: "آقای نمونه", subject: "گیتار", bio, topics: ["آکورد", "ریتم", "نت‌خوانی"], levels: ["مبتدی", "متوسط", "پیشرفته"], faq: defFaq(), quick: defQuick(), from: 12, to: 21, quiet: false, saved: 1, created: now - 5 * D }
+      ],
+      msgs
+    };
+  }
+
+  function db() {
+    try {
+      const r = localStorage.getItem(KEY);
+      if (r) { const d = JSON.parse(r); if (d && d.v === 3) return d; }
+    } catch (e) {}
+    const d = seed();
+    save(d);
+    return d;
+  }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+  function reset() { try { localStorage.removeItem(KEY); } catch (e) {} }
+
+  function signup(d, o) {
+    const t = { id: "t" + Date.now().toString(36), slug: o.slug, name: o.name, subject: o.subject, bio: "سوال، نتیجه یا هر چیزی درباره‌ی کلاس رو از همین‌جا بفرست.", topics: o.topics || [], levels: grades.slice(), faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 0, created: Date.now() };
+    d.teachers.push(t);
+    d.session = t.id;
+    save(d);
+    return t;
+  }
+  function send(d, tid, o) {
+    const at = Date.now();
+    const m = Object.assign({ id: d.msgs.reduce((a, x) => Math.max(a, x.id), 1000) + 1, tid, at, topic: "", exam: "", score: "", file: "", status: "new", star: false, wall: false, pub: false, me: true }, o, { thread: [{ f: "s", t: o.text || "", at }] });
+    delete m.text;
+    d.msgs.push(m);
+    save(d);
+    return m;
+  }
+  function reply(d, ids, text) {
+    const at = Date.now();
+    d.msgs.forEach((m) => { if (ids.includes(m.id)) { m.thread.push({ f: "t", t: text, at }); m.status = "answered"; } });
+    save(d);
+  }
+
+  const first = (m) => m.thread[0].t;
+  const lastT = (m) => { for (let i = m.thread.length - 1; i >= 0; i--) if (m.thread[i].f === "t") return m.thread[i]; return null; };
+  function away(t) {
+    if (t.quiet) return "فعلاً پاسخ‌گو نیست. پیامت ثبت می‌شه و فردا از ساعت " + fa(t.from) + " جواب می‌گیری.";
+    const hr = new Date().getHours();
+    if (hr < t.from || hr >= t.to) return "الان خارج از ساعت پاسخ‌گوییه (" + fa(t.from) + " تا " + fa(t.to) + "). پیامت ثبت می‌شه و توی اولین فرصت جواب می‌گیری.";
+    return "";
+  }
+  function ago(t) {
+    const m = Math.max(1, Math.round((Date.now() - t) / M));
+    if (m < 60) return fa(m) + " دقیقه پیش";
+    const hh = Math.round(m / 60);
+    if (hh < 24) return fa(hh) + " ساعت پیش";
+    const dd = Math.round(hh / 24);
+    return dd === 1 ? "دیروز" : fa(dd) + " روز پیش";
+  }
+  function dur(ms) {
+    const m = Math.round(ms / M);
+    if (m < 60) return fa(Math.max(1, m)) + " دقیقه";
+    const hh = ms / H;
+    return fa(hh < 10 ? Math.round(hh * 10) / 10 : Math.round(hh)).replace(".", "٫") + " ساعت";
+  }
+  const code = (id) => "ک-" + fa(id);
+  const initials = (n) => n.replace(/[()]/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("‌");
+  const hue = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
+  const avatar = (name, size) => h`<span class="av" style="--h:${hue(name)};--s:${size || 36}px">${initials(name)}</span>`;
+  const words = (s) => String(s).split(/[^؀-ۿ0-9a-zA-Z]+/).filter((w) => w.length > 2);
+  function toast(text) {
+    let t = document.getElementById("toast");
+    if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+    t.textContent = text; t.className = "show";
+    clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, 2600);
+  }
+
+  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, db, save, reset, signup, send, reply, first, lastT, away, ago, dur, code, avatar, words, toast, D, H };
+})();

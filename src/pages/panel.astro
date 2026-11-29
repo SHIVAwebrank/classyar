@@ -1,0 +1,445 @@
+---
+import Base from "../layouts/Base.astro";
+import { brand } from "../config.js";
+---
+<Base title={`پنل معلم، ${brand}`} description="پنل معلم: صندوق ورودی، شاگردها، دیوار نتایج و پاسخ‌های آماده." cls="panel">
+  <div class="shell">
+    <aside class="side" id="side"></aside>
+    <main class="main" id="main"></main>
+  </div>
+
+  <script is:inline src="store.js"></script>
+  <script is:inline>
+    const { fa, h, icon, kinds, days, save, reset, reply, first, lastT, ago, dur, code, avatar, toast, D } = CY;
+    const BRAND = document.title.split("، ").pop();
+    let d = CY.db();
+    const T = d.teachers.find((t) => t.id === d.session);
+    if (!T) location.replace("start");
+
+    const NAV = [["overview", "نمای کلی", "home"], ["inbox", "صندوق ورودی", "inbox"], ["students", "شاگردها", "users"], ["wall", "دیوار نتایج", "trophy"], ["answers", "پاسخ‌های آماده", "zap"], ["settings", "تنظیمات", "settings"]];
+    const STATUS = [["open", "باز"], ["answered", "جواب‌داده"], ["star", "ستاره‌دار"], ["archived", "بایگانی"], ["any", "همه"]];
+    const st = { view: (location.hash.slice(1) || "overview"), kind: "all", status: "open", topic: "", q: "", open: null };
+    if (!NAV.some((n) => n[0] === st.view)) st.view = "overview";
+
+    const $ = (id) => document.getElementById(id);
+    const mine = () => d.msgs.filter((m) => m.tid === T.id);
+    const isOpen = (m) => m.status === "new";
+    const byId = (id) => d.msgs.find((m) => m.id === +id);
+    const link = () => new URL("t?id=" + T.slug, location.href).href;
+    const snip = (m) => (m.kind === "result" ? [m.score, m.exam].filter(Boolean).join(" · ") : first(m));
+    const similar = (m) => (m.kind === "q" && m.topic ? mine().filter((x) => x.id !== m.id && x.kind === "q" && x.topic === m.topic && isOpen(x)) : []);
+
+    /* ---------- sidebar ---------- */
+    function drawSide() {
+      const n = mine().filter(isOpen).length;
+      $("side").innerHTML = h`
+        <a class="logo" href="./"><i>${icon("inbox", 16)}</i><span>${BRAND}</span></a>
+        <div class="me">${avatar(T.name, 40)}<div><b>${T.name}</b><small>${T.subject}</small></div></div>
+        <nav aria-label="بخش‌های پنل">
+          ${NAV.map(([k, label, ic]) => h`<button type="button" data-act="nav" data-v="${k}" aria-current="${st.view === k ? "page" : "false"}">${icon(ic)}<span>${label}</span>${k === "inbox" && n ? h`<b class="num">${fa(n)}</b>` : ""}</button>`)}
+        </nav>
+        <div class="side-foot">
+          <a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe", 15)}صفحه‌ی شاگرد</a>
+          <button class="btn sm ghost" type="button" data-act="logout">${icon("logout", 15)}خروج</button>
+        </div>`;
+    }
+
+    /* ---------- overview ---------- */
+    function vOverview() {
+      const ms = mine(), now = Date.now(), open = ms.filter(isOpen);
+      const week = ms.filter((m) => { const t = lastT(m); return t && t.at > now - 7 * D; }).length;
+      const rs = ms.map((m) => { const t = m.thread.find((x) => x.f === "t"); return t ? t.at - m.thread[0].at : null; }).filter((x) => x != null);
+      const avg = rs.length ? dur(rs.reduce((a, b) => a + b, 0) / rs.length) : "—";
+      const bars = Array.from({ length: 7 }, (_, i) => {
+        const day = new Date(now - (6 - i) * D), a = new Date(day).setHours(0, 0, 0, 0), b = a + D;
+        return { l: days[day.getDay()], n: ms.filter((m) => m.at >= a && m.at < b).length };
+      });
+      const max = Math.max(1, ...bars.map((b) => b.n));
+      const hot = {};
+      open.filter((m) => m.kind === "q" && m.topic).forEach((m) => { hot[m.topic] = (hot[m.topic] || 0) + 1; });
+      const hots = Object.entries(hot).filter((x) => x[1] > 1).sort((a, b) => b[1] - a[1]);
+      const kc = Object.keys(kinds).map((k) => [k, open.filter((m) => m.kind === k).length]);
+      const stat = (label, val, ic, cls) => h`<div class="card stat ${cls || ""}"><span>${icon(ic)}</span><div><b class="num">${val}</b><small>${label}</small></div></div>`;
+      return h`
+        <header class="head"><div><h1>سلام ${T.name.split(" ")[0]} 👋</h1><p class="muted">${open.length ? fa(open.length) + " پیام منتظر جوابه." : "همه‌ی پیام‌ها جواب داده شده."}</p></div>
+          <button class="btn pri" type="button" data-act="nav" data-v="inbox">${icon("inbox")}برو به صندوق ورودی</button></header>
+
+        <section class="card linkcard">
+          <div><small>لینک اختصاصی تو</small><b dir="ltr">${location.host + location.pathname.replace(/[^/]*$/, "")}t?id=${T.slug}</b><p>این لینک رو به شاگردهات بده یا هر جا خواستی بذار. هر پیامی که از این‌جا بیاد، مستقیم و دسته‌بندی‌شده می‌رسه به همین پنل.</p></div>
+          <div class="row"><button class="btn lime" type="button" data-act="copy">${icon("copy")}کپی لینک</button><a class="btn" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe")}باز کن</a></div>
+        </section>
+
+        <section class="stats">
+          ${stat("منتظر جواب", fa(open.length), "inbox", "hi")}
+          ${stat("جواب‌های این هفته", fa(week), "check")}
+          ${stat("میانگین زمان پاسخ", avg, "clock")}
+          ${stat("حل‌شده با جواب آماده", fa(T.saved), "zap")}
+        </section>
+
+        <div class="grid2">
+          <section class="card pad">
+            <h2>پیام‌های ۷ روز اخیر</h2>
+            <div class="bars" role="img" aria-label="تعداد پیام‌های هر روز در هفته‌ی اخیر">
+              ${bars.map((b) => h`<div><span class="num">${fa(b.n)}</span><i style="height:${Math.max(4, (b.n / max) * 100)}%"></i><small>${b.l}</small></div>`)}
+            </div>
+          </section>
+          <section class="card pad">
+            <h2>پیام‌های باز، به تفکیک دسته</h2>
+            <ul class="split">
+              ${kc.map(([k, n]) => h`<li><button type="button" data-act="kind" data-k="${k}" data-go="1"><span class="tag ${k}">${kinds[k].label}</span><i><u style="width:${open.length ? (n / open.length) * 100 : 0}%" class="${k}"></u></i><b class="num">${fa(n)}</b></button></li>`)}
+            </ul>
+          </section>
+        </div>
+
+        <section class="card pad">
+          <h2>${icon("layers")}سوال‌های تکراری</h2>
+          ${hots.length ? h`<p class="muted">چند نفر درباره‌ی یک مبحث پرسیدن. یک‌بار جواب بده، برای همه می‌ره.</p>
+          <ul class="hots">${hots.map(([t, n]) => h`<li><div><b>${t}</b><small>${fa(n)} سوال باز</small></div><button class="btn sm pri" type="button" data-act="goTopic" data-topic="${t}">جواب یک‌جا</button></li>`)}</ul>` : h`<p class="muted">الان مبحث تکراری‌ای توی صندوق نیست.</p>`}
+        </section>`;
+    }
+
+    /* ---------- inbox ---------- */
+    function visible() {
+      const q = st.q.trim();
+      return mine().filter((m) =>
+        (st.kind === "all" || m.kind === st.kind) &&
+        (st.status === "any" || (st.status === "open" && isOpen(m)) || (st.status === "star" && m.star && m.status !== "archived") || m.status === st.status) &&
+        (!st.topic || m.topic === st.topic) &&
+        (!q || (m.name + " " + m.topic + " " + m.exam + " " + m.score + " " + m.thread.map((x) => x.t).join(" ")).includes(q))
+      ).sort((a, b) => b.at - a.at);
+    }
+    function vInbox() {
+      const open = mine().filter(isOpen);
+      const kchip = (k, label) => h`<button class="chip" type="button" data-act="kind" data-k="${k}" aria-pressed="${st.kind === k}">${label}<b>${fa(k === "all" ? open.length : open.filter((m) => m.kind === k).length)}</b></button>`;
+      const tc = {};
+      open.filter((m) => m.kind === "q" && m.topic).forEach((m) => { tc[m.topic] = (tc[m.topic] || 0) + 1; });
+      const showTopics = st.kind === "q" && st.status === "open" && Object.keys(tc).length;
+      return h`
+        <header class="head"><div><h1>صندوق ورودی</h1></div>
+          <label class="search"><span class="sr">جست‌وجو</span>${icon("search", 16)}<input id="ib-q" type="search" placeholder="جست‌وجو در اسم و متن…" value="${st.q}" /></label></header>
+        <div class="filters">
+          <div class="chips" role="group" aria-label="دسته">${kchip("all", "همه")}${Object.keys(kinds).map((k) => kchip(k, kinds[k].label))}</div>
+          <div class="seg" role="group" aria-label="وضعیت">${STATUS.map(([k, l]) => h`<button type="button" data-act="status" data-s="${k}" aria-pressed="${st.status === k}">${l}</button>`)}</div>
+        </div>
+        ${showTopics ? h`<div class="chips topics" role="group" aria-label="مبحث"><small class="muted">مبحث:</small>${Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t, n]) => h`<button class="chip" type="button" data-act="topic" data-topic="${t}" aria-pressed="${st.topic === t}">${t}<b>${fa(n)}</b></button>`)}</div>` : ""}
+        <div class="ib card ${st.open ? "has-open" : ""}" id="ib"><div class="ib-list" id="ib-list"></div><div class="ib-thread" id="ib-thread"></div></div>`;
+    }
+    function drawList() {
+      const list = visible(), box = $("ib-list");
+      if (!box) return;
+      box.innerHTML = list.length ? h`<ul>${list.map((m) => h`
+        <li><button type="button" class="mrow ${isOpen(m) ? "unread" : ""}" data-act="open" data-id="${m.id}" aria-current="${st.open === m.id}">
+          ${avatar(m.name)}
+          <span class="mm"><span class="l1"><b>${m.name}</b><small class="muted">${ago(m.at)}</small></span>
+          <span class="l2">${snip(m)}</span>
+          <span class="l3"><span class="tag ${m.kind}">${m.kind === "q" && m.topic ? m.topic : kinds[m.kind].label}</span>${m.file ? h`<span class="mi">${icon("clip", 13)}</span>` : ""}${m.star ? h`<span class="mi star">${icon("star", 13)}</span>` : ""}${m.pub ? h`<span class="mi">${icon("globe", 13)}</span>` : ""}</span></span>
+        </button></li>`)}</ul>` : h`<div class="empty"><b>چیزی این‌جا نیست</b><span>${st.status === "open" ? "هیچ پیامی منتظر جواب نیست." : "با این فیلتر پیامی پیدا نشد."}</span></div>`;
+    }
+    function drawThread() {
+      const box = $("ib-thread");
+      if (!box) return;
+      const m = st.open && byId(st.open);
+      $("ib").classList.toggle("has-open", !!m);
+      if (!m) { box.innerHTML = h`<div class="empty tall">${icon("inbox", 34)}<b>یک پیام رو انتخاب کن</b><span>سوال‌های هم‌مبحث رو می‌تونی با یک جواب ببندی.</span></div>`; return; }
+      const sim = similar(m);
+      box.innerHTML = h`
+        <header class="th-head">
+          <button class="btn icon ghost back" type="button" data-act="back" aria-label="برگشت به لیست">${icon("back")}</button>
+          ${avatar(m.name, 40)}
+          <div class="who"><b>${m.name}</b><small class="muted">${m.grade} · ${code(m.id)} · ${ago(m.at)}</small></div>
+          <div class="row">
+            <button class="btn icon ghost ${m.star ? "on" : ""}" type="button" data-act="star" aria-pressed="${m.star}" aria-label="ستاره">${icon("star")}</button>
+            <button class="btn icon ghost ${m.status === "archived" ? "on" : ""}" type="button" data-act="archive" aria-pressed="${m.status === "archived"}" aria-label="بایگانی">${icon("archive")}</button>
+          </div>
+        </header>
+        <div class="th-body">
+          <div class="chips"><span class="tag ${m.kind}">${kinds[m.kind].label}</span>${m.topic ? h`<span class="tag plain">${m.topic}</span>` : ""}${m.pub ? h`<span class="tag ok">در بانک جواب عمومی</span>` : ""}${m.wall ? h`<span class="tag ok">روی دیوار نتایج</span>` : ""}</div>
+          ${m.kind === "result" ? h`<div class="scorecard"><div><small>${m.exam}</small><b>${m.score}</b></div><button class="btn sm ${m.wall ? "on" : ""}" type="button" data-act="wall" data-id="${m.id}">${icon("trophy", 15)}${m.wall ? "از دیوار بردار" : "بذار روی دیوار نتایج"}</button></div>` : ""}
+          <div class="thread">
+            ${m.thread.map((x, i) => (x.t || (i === 0 && m.file)) ? h`<div class="bub ${x.f}">${x.t}${i === 0 && m.file ? h`<span class="file">${icon("clip", 13)}${m.file}</span>` : ""}<small>${ago(x.at)}</small></div>` : "")}
+          </div>
+        </div>
+        ${m.status === "archived" ? h`<div class="th-foot muted">این پیام بایگانی شده.</div>` : h`
+        <div class="th-foot">
+          <div class="chips quick">${T.quick.map((q, i) => h`<button class="chip" type="button" data-act="quick" data-i="${i}">${q}</button>`)}</div>
+          <textarea id="rp" placeholder="جواب بنویس… (Ctrl+Enter برای ارسال)" aria-label="جواب به ${m.name}"></textarea>
+          <div class="opts">
+            <div class="col">
+              ${sim.length ? h`<label class="check hl"><input type="checkbox" id="rp-all" checked /><span>همین جواب برای <b>${fa(sim.length)} سوال باز دیگه</b>‌ی «${m.topic}» هم بره <small class="muted">(${sim.slice(0, 3).map((x) => x.name).join("، ")}${sim.length > 3 ? "…" : ""})</small></span></label>` : ""}
+              ${m.kind === "q" ? h`<label class="check"><input type="checkbox" id="rp-pub" ${m.pub ? "checked" : ""} /><span>بذار توی بانک جواب عمومی (بدون اسم شاگرد)</span></label>` : ""}
+            </div>
+            <button class="btn pri" type="button" data-act="send">${icon("send", 16)}بفرست</button>
+          </div>
+        </div>`}`;
+    }
+
+    /* ---------- students ---------- */
+    function vStudents() {
+      const g = {};
+      mine().forEach((m) => {
+        const s = g[m.name] || (g[m.name] = { name: m.name, grade: m.grade, n: 0, open: 0, last: 0, score: "" });
+        s.n++; if (isOpen(m)) s.open++; if (m.at > s.last) s.last = m.at;
+        if (m.kind === "result" && !s.score) s.score = m.score;
+      });
+      const list = Object.values(g).sort((a, b) => b.last - a.last);
+      return h`
+        <header class="head"><div><h1>شاگردها</h1><p class="muted">${fa(list.length)} نفر تا حالا از لینک تو پیام دادن.</p></div></header>
+        ${list.length ? h`<div class="card tablewrap"><table>
+          <thead><tr><th>شاگرد</th><th>سطح</th><th>پیام‌ها</th><th>آخرین نتیجه</th><th>آخرین پیام</th><th></th></tr></thead>
+          <tbody>${list.map((s) => h`<tr>
+            <td><span class="cell">${avatar(s.name, 32)}<b>${s.name}</b></span></td><td>${s.grade}</td>
+            <td class="num">${fa(s.n)}${s.open ? h` <span class="tag new plain">${fa(s.open)} باز</span>` : ""}</td>
+            <td>${s.score || h`<span class="muted">—</span>`}</td><td class="muted">${ago(s.last)}</td>
+            <td><button class="btn sm" type="button" data-act="student" data-name="${s.name}">پیام‌ها</button></td></tr>`)}</tbody></table></div>` : h`<div class="card empty"><b>هنوز کسی پیام نداده</b><span>لینکت رو به بچه‌ها بده تا این‌جا پر بشه.</span></div>`}`;
+    }
+
+    /* ---------- wall ---------- */
+    function vWall() {
+      const rs = mine().filter((m) => m.kind === "result"), on = rs.filter((m) => m.wall), off = rs.filter((m) => !m.wall && m.status !== "archived");
+      const card = (m) => h`<div class="card res"><div class="rk">${m.score}</div><b>${m.name}</b><small class="muted">${[m.exam, m.grade].filter(Boolean).join(" · ")}</small>${first(m) ? h`<p>«${first(m)}»</p>` : ""}
+        <button class="btn sm ${m.wall ? "" : "pri"}" type="button" data-act="wall" data-id="${m.id}">${m.wall ? "بردار" : "بذار روی دیوار"}</button></div>`;
+      return h`
+        <header class="head"><div><h1>دیوار نتایج</h1><p class="muted">نتیجه‌هایی که تأیید می‌کنی، توی صفحه‌ی عمومی‌ت نشون داده می‌شن.</p></div></header>
+        <h2 class="sub">روی دیوار <span class="num muted">${fa(on.length)}</span></h2>
+        ${on.length ? h`<div class="wall">${on.map(card)}</div>` : h`<div class="card empty"><b>دیوار خالیه</b><span>از لیست پایین یک نتیجه رو اضافه کن.</span></div>`}
+        ${off.length ? h`<h2 class="sub">منتظر تأیید <span class="num muted">${fa(off.length)}</span></h2><div class="wall">${off.map(card)}</div>` : ""}`;
+    }
+
+    /* ---------- answers ---------- */
+    function vAnswers() {
+      const pub = mine().filter((m) => m.pub && lastT(m));
+      return h`
+        <header class="head"><div><h1>پاسخ‌های آماده</h1><p class="muted">هر چی این‌جا بیشتر باشه، پیام کمتری به صندوقت می‌رسه.</p></div></header>
+        <div class="grid2">
+          <section class="card pad">
+            <h2>پرسش‌های پرتکرار</h2><p class="muted">شاگرد قبل از فرستادن پیام این‌ها رو می‌بینه.</p>
+            <ul class="rows">${T.faq.map((f, i) => h`<li><div><b>${f.q}</b><p>${f.a}</p></div><button class="btn icon ghost sm" type="button" data-act="delFaq" data-i="${i}" aria-label="حذف">${icon("trash", 15)}</button></li>`)}</ul>
+            <form class="add" data-form="faq"><input name="q" placeholder="سوال" aria-label="سوال" required /><textarea name="a" placeholder="جواب" aria-label="جواب" required></textarea><button class="btn" type="submit">${icon("plus", 15)}اضافه کن</button></form>
+          </section>
+          <section class="card pad">
+            <h2>جواب‌های سریع</h2><p class="muted">با یک کلیک توی کادر جواب می‌شینن.</p>
+            <ul class="rows">${T.quick.map((q, i) => h`<li><div><p>${q}</p></div><button class="btn icon ghost sm" type="button" data-act="delQuick" data-i="${i}" aria-label="حذف">${icon("trash", 15)}</button></li>`)}</ul>
+            <form class="add" data-form="quick"><input name="t" placeholder="متن جواب سریع" aria-label="متن جواب سریع" required /><button class="btn" type="submit">${icon("plus", 15)}اضافه کن</button></form>
+          </section>
+        </div>
+        <section class="card pad">
+          <h2>${icon("globe")}بانک جواب عمومی <span class="num muted">${fa(pub.length)}</span></h2>
+          <p class="muted">سوال‌هایی که جوابشون رو عمومی کردی. شاگردها قبل از پرسیدن توی این‌ها می‌گردن.</p>
+          ${pub.length ? h`<ul class="rows">${pub.map((m) => h`<li><div><span class="tag q">${m.topic || kinds[m.kind].label}</span><b>${first(m)}</b><p>${lastT(m).t}</p></div><button class="btn sm" type="button" data-act="unpub" data-id="${m.id}">خصوصی کن</button></li>`)}</ul>` : h`<p class="muted">هنوز جوابی عمومی نشده. موقع جواب دادن به یک سوال، تیک «بانک جواب عمومی» رو بزن.</p>`}
+        </section>`;
+    }
+
+    /* ---------- settings ---------- */
+    function vSettings() {
+      const hrs = (sel) => Array.from({ length: 25 }, (_, i) => h`<option value="${i}" ${i === sel ? "selected" : ""}>${fa(i)}:۰۰</option>`);
+      return h`
+        <header class="head"><div><h1>تنظیمات</h1></div></header>
+        <form class="card pad form" data-form="settings">
+          <h2>پروفایل عمومی</h2>
+          <div class="two"><label>نام نمایشی<input name="name" value="${T.name}" required /></label><label>درس<input name="subject" value="${T.subject}" required /></label></div>
+          <label>معرفی کوتاه<textarea name="bio">${T.bio}</textarea></label>
+          <label>مبحث‌ها <small class="muted">با ویرگول جدا کن. سوال‌ها بر اساس همین‌ها دسته می‌شن.</small><textarea name="topics">${T.topics.join("، ")}</textarea></label>
+          <label>سطح‌ها یا پایه‌ها <small class="muted">با ویرگول جدا کن. شاگرد موقع فرستادن یکی رو انتخاب می‌کنه.</small><input name="levels" value="${(T.levels || []).join("، ")}" /></label>
+          <label>لینک اختصاصی<input value="${location.host + location.pathname.replace(/[^/]*$/, "")}t?id=${T.slug}" dir="ltr" readonly /></label>
+          <h2>ساعت پاسخ‌گویی</h2>
+          <div class="two"><label>از ساعت<select name="from">${hrs(T.from)}</select></label><label>تا ساعت<select name="to">${hrs(T.to)}</select></label></div>
+          <label class="check"><input type="checkbox" name="quiet" ${T.quiet ? "checked" : ""} /><span>فعلاً پاسخ‌گو نیستم (به شاگردها گفته می‌شه کِی جواب می‌گیرن)</span></label>
+          <div class="row"><button class="btn pri" type="submit">ذخیره</button></div>
+        </form>
+        <section class="card pad form">
+          <h2>دمو</h2><p class="muted">این نسخه دمو است؛ همه‌ی داده‌ها فقط توی همین مرورگر ذخیره می‌شن.</p>
+          <div class="row"><button class="btn" type="button" data-act="resetDemo">بازنشانی همه‌ی داده‌های دمو</button><button class="btn" type="button" data-act="logout">${icon("logout", 15)}خروج از پنل</button></div>
+        </section>`;
+    }
+
+    /* ---------- draw + actions ---------- */
+    const VIEWS = { overview: vOverview, inbox: vInbox, students: vStudents, wall: vWall, answers: vAnswers, settings: vSettings };
+    function draw() {
+      drawSide();
+      $("main").innerHTML = VIEWS[st.view]();
+      $("main").dataset.view = st.view;
+      if (st.view === "inbox") { drawList(); drawThread(); }
+    }
+    function go(v) { st.view = v; history.replaceState(null, "", "#" + v); draw(); window.scrollTo(0, 0); }
+    function persist() { save(d); }
+
+    function sendReply() {
+      const m = byId(st.open), ta = $("rp");
+      if (!m || !ta) return;
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      const all = $("rp-all") && $("rp-all").checked ? similar(m).map((x) => x.id) : [];
+      const pub = $("rp-pub");
+      if (pub) m.pub = pub.checked;
+      reply(d, [m.id, ...all], text);
+      toast(all.length ? "جواب برای " + fa(all.length + 1) + " نفر فرستاده شد." : "جواب برای " + m.name + " فرستاده شد.");
+      draw();
+    }
+
+    const A = {
+      nav: (b) => go(b.dataset.v),
+      logout: () => { d.session = null; persist(); location.href = "start"; },
+      copy: () => { try { navigator.clipboard.writeText(link()).then(() => toast("لینک کپی شد."), () => toast(link())); } catch (e) { toast(link()); } },
+      kind: (b) => { st.kind = b.dataset.k; st.topic = ""; st.open = null; if (b.dataset.go) { st.status = "open"; st.q = ""; go("inbox"); } else draw(); },
+      status: (b) => { st.status = b.dataset.s; st.topic = ""; st.open = null; draw(); },
+      topic: (b) => { st.topic = st.topic === b.dataset.topic ? "" : b.dataset.topic; st.open = null; draw(); },
+      goTopic: (b) => { st.kind = "q"; st.status = "open"; st.q = ""; st.topic = b.dataset.topic; const f = visible()[0]; st.open = f ? f.id : null; go("inbox"); },
+      open: (b) => { st.open = +b.dataset.id; drawList(); drawThread(); const ta = $("rp"); if (ta && matchMedia("(min-width:900px)").matches) ta.focus(); },
+      back: () => { st.open = null; drawList(); drawThread(); },
+      star: () => { const m = byId(st.open); m.star = !m.star; persist(); drawList(); drawThread(); },
+      archive: () => { const m = byId(st.open); m.status = m.status === "archived" ? (lastT(m) && m.thread[m.thread.length - 1].f === "t" ? "answered" : "new") : "archived"; persist(); toast(m.status === "archived" ? "بایگانی شد." : "از بایگانی برگشت."); draw(); },
+      quick: (b) => { const ta = $("rp"); ta.value = T.quick[+b.dataset.i]; ta.focus(); },
+      send: sendReply,
+      wall: (b) => { const m = byId(b.dataset.id); m.wall = !m.wall; persist(); toast(m.wall ? "روی دیوار نتایج رفت." : "از دیوار نتایج برداشته شد."); draw(); },
+      unpub: (b) => { byId(b.dataset.id).pub = false; persist(); draw(); },
+      student: (b) => { st.kind = "all"; st.status = "any"; st.topic = ""; st.q = b.dataset.name; st.open = null; go("inbox"); },
+      delFaq: (b) => { T.faq.splice(+b.dataset.i, 1); persist(); draw(); },
+      delQuick: (b) => { T.quick.splice(+b.dataset.i, 1); persist(); draw(); },
+      resetDemo: () => { reset(); location.href = "start"; }
+    };
+    const F = {
+      faq: (f) => { T.faq.push({ q: f.q.value.trim(), a: f.a.value.trim() }); persist(); draw(); toast("اضافه شد."); },
+      quick: (f) => { T.quick.push(f.t.value.trim()); persist(); draw(); toast("اضافه شد."); },
+      settings: (f) => {
+        T.name = f.name.value.trim() || T.name; T.subject = f.subject.value.trim() || T.subject; T.bio = f.bio.value.trim();
+        T.topics = f.topics.value.split(/[،,\n]+/).map((x) => x.trim()).filter(Boolean);
+        T.levels = f.levels.value.split(/[،,\n]+/).map((x) => x.trim()).filter(Boolean);
+        T.from = +f.from.value; T.to = Math.max(+f.to.value, T.from + 1); T.quiet = f.quiet.checked;
+        persist(); draw(); toast("ذخیره شد.");
+      }
+    };
+
+    if (T) {
+      document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && A[b.dataset.act]) A[b.dataset.act](b); });
+      document.addEventListener("submit", (e) => { const k = e.target.dataset.form; if (!k) return; e.preventDefault(); F[k](e.target); });
+      document.addEventListener("input", (e) => { if (e.target.id === "ib-q") { st.q = e.target.value; st.open = null; drawList(); drawThread(); } });
+      document.addEventListener("keydown", (e) => { if (e.target.id === "rp" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReply(); });
+      window.addEventListener("storage", () => { d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) { Object.assign(T, t); d.teachers[d.teachers.indexOf(t)] = T; } if (st.view === "inbox") { drawSide(); drawList(); } else draw(); });
+      draw();
+    }
+  </script>
+
+  <style is:global>
+    .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+    .side{background:var(--night);color:#e9e6f5;padding:20px 14px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh}
+    .side .logo{color:#fff;padding-inline:8px}
+    .me{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border-radius:12px;padding:10px}
+    .me b{display:block;line-height:1.4;font-size:.92rem}.me small{color:#a39fb6;font-size:.78rem}
+    .side nav{display:grid;gap:2px}
+    .side nav button{display:flex;align-items:center;gap:10px;background:none;border:0;color:#b7b3c8;padding:9px 10px;border-radius:10px;font-weight:600;font-size:.92rem;text-align:start}
+    .side nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+    .side nav button[aria-current=page]{background:var(--pri);color:#fff}
+    .side nav button b{margin-inline-start:auto;background:var(--lime);color:var(--night);border-radius:999px;padding:0 8px;font-size:.74rem;line-height:1.7}
+    .side-foot{margin-top:auto;display:grid;gap:6px}
+    .side-foot .btn{background:rgba(255,255,255,.08);border-color:transparent;color:#fff;justify-content:flex-start}
+    .side-foot .btn.ghost{background:none;color:#a39fb6}
+    .side :focus-visible{outline-color:var(--lime)}
+
+    .main{padding:28px clamp(16px,3vw,36px) 60px;display:grid;gap:18px;align-content:start;max-width:1180px;width:100%}
+    .head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+    .head h1{font-size:1.5rem;font-weight:800}
+    .pad{padding:20px;display:grid;gap:12px;align-content:start}
+    .pad h2,.form h2{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:8px}
+    h2.sub{font-size:1rem;font-weight:700;margin-top:6px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+    .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+    .linkcard{background:var(--night);color:#fff;border-color:var(--night);padding:22px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;background-image:radial-gradient(600px 200px at 0% 0%,rgba(106,69,245,.55),transparent 70%)}
+    .linkcard small{color:var(--lime);font-weight:600}.linkcard b{display:block;font-size:1.25rem;text-align:right;letter-spacing:.01em}
+    .linkcard p{color:#b7b3c8;font-size:.86rem;max-width:52ch}
+    .linkcard .btn:not(.lime){background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
+
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+    .stat{padding:16px;display:flex;gap:12px;align-items:center}
+    .stat>span{width:38px;height:38px;border-radius:11px;background:var(--line2);display:grid;place-items:center;color:var(--ink2)}
+    .stat.hi>span{background:var(--pri-soft);color:var(--pri)}
+    .stat b{display:block;font-size:1.35rem;font-weight:800;line-height:1.3}.stat small{color:var(--muted);font-size:.8rem}
+
+    .bars{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;height:150px;align-items:end}
+    .bars div{display:grid;grid-template-rows:auto 1fr auto;height:100%;justify-items:center;gap:4px;font-size:.76rem;color:var(--muted)}
+    .bars i{align-self:end;width:100%;max-width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(var(--pri),#9a80ff)}
+    .split{display:grid;gap:4px}
+    .split button{width:100%;display:grid;grid-template-columns:130px minmax(0,1fr) 28px;gap:12px;align-items:center;background:none;border:0;padding:7px 6px;border-radius:8px;text-align:start}
+    .split button:hover{background:var(--line2)}
+    .split i{height:8px;background:var(--line2);border-radius:99px;overflow:hidden;display:block}
+    .split u{display:block;height:100%;border-radius:99px;background:var(--pri)}
+    .split u.result{background:var(--ok)}.split u.pay{background:#e09a17}.split u.other{background:var(--blue)}
+    .hots{display:grid;gap:8px}
+    .hots li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--pri-soft);border-radius:12px;padding:10px 14px}
+    .hots small{display:block;color:var(--pri2);font-size:.8rem}
+
+    .search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding-inline:12px;color:var(--muted);width:min(320px,100%)}
+    .search input{border:0!important;box-shadow:none!important;padding-inline:0!important;background:none!important}
+    .filters{display:flex;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;align-items:center}
+    .seg{display:inline-flex;background:var(--line2);border-radius:10px;padding:3px}
+    .seg button{border:0;background:none;padding:3px 12px;border-radius:8px;font-size:.84rem;font-weight:600;color:var(--muted)}
+    .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+    .topics{align-items:center}
+
+    .ib{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);height:calc(100vh - 210px);min-height:480px;overflow:hidden}
+    .ib-list{border-inline-end:1px solid var(--line);overflow-y:auto}
+    .mrow{width:100%;display:flex;gap:10px;align-items:flex-start;background:none;border:0;border-bottom:1px solid var(--line2);padding:12px 14px;text-align:start;position:relative}
+    .mrow:hover{background:#faf9fd}
+    .mrow[aria-current=true]{background:var(--pri-soft)}
+    .mrow.unread::before{content:"";position:absolute;inset-inline-start:5px;top:26px;width:6px;height:6px;border-radius:50%;background:var(--pri)}
+    .mm{min-width:0;flex:1;display:grid;gap:2px}
+    .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.l1 small{font-size:.74rem;white-space:nowrap}
+    .mrow:not(.unread) .l1 b{font-weight:500}
+    .l2{color:var(--muted);font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .l3{display:flex;gap:6px;align-items:center;margin-top:2px}
+    .mi{color:var(--muted)}.mi.star{color:#e09a17}.mi.star svg{fill:currentColor}
+    .ib-thread{display:flex;flex-direction:column;min-width:0;background:#fbfafd}
+    .empty.tall{margin:auto}
+    .th-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+    .th-head .who{flex:1;min-width:0;line-height:1.5}.th-head .who small{display:block;font-size:.78rem}
+    .th-head .btn.on svg{fill:currentColor}
+    .back{display:none}
+    .th-body{flex:1;overflow-y:auto;padding:16px;display:grid;gap:14px;align-content:start}
+    .scorecard{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--ok-soft);border-radius:14px;padding:14px 16px}
+    .scorecard small{color:var(--ok);font-weight:600;display:block}.scorecard b{font-size:1.3rem;font-weight:800;color:#0a5a40}
+    .th-foot{border-top:1px solid var(--line);background:var(--surface);padding:12px 16px;display:grid;gap:10px}
+    .quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.quick .chip{white-space:nowrap;font-weight:500;font-size:.8rem;flex:none}
+    .th-foot textarea{min-height:76px}
+    .opts{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+    .opts .col{display:grid;gap:6px}
+    .check.hl{background:var(--pri-soft);border-radius:10px;padding:6px 10px;color:var(--ink)}
+
+    .tablewrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:.9rem}
+    th{text-align:start;font-size:.78rem;color:var(--muted);font-weight:600;padding:10px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+    td{padding:10px 16px;border-bottom:1px solid var(--line2);white-space:nowrap}
+    tr:last-child td{border-bottom:0}
+    .cell{display:flex;align-items:center;gap:10px}
+
+    .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+    .res{padding:18px;display:grid;gap:2px;align-content:start;justify-items:start}
+    .res .rk{font-size:1.3rem;font-weight:800;color:var(--ok)}
+    .res p{font-size:.86rem;color:var(--ink2);margin-top:6px}.res .btn{margin-top:10px}
+
+    .rows{display:grid}
+    .rows li{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding-block:10px;border-top:1px solid var(--line2)}
+    .rows li>div{display:grid;gap:2px;justify-items:start;min-width:0}
+    .rows p{color:var(--muted);font-size:.88rem}
+    .add{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+    .add textarea{min-height:60px}.add .btn{justify-self:start}
+    .form{max-width:720px}
+
+    @media (max-width:1000px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+    @media (max-width:860px){
+      .shell{grid-template-columns:1fr}
+      .side{position:fixed;inset:auto 0 0 0;height:auto;z-index:20;padding:6px 8px calc(6px + env(safe-area-inset-bottom));flex-direction:row}
+      .side .logo,.side .me,.side-foot{display:none}
+      .side nav{grid-auto-flow:column;grid-auto-columns:1fr;width:100%}
+      .side nav button{flex-direction:column;gap:2px;font-size:.66rem;padding:6px 2px;align-items:center;position:relative;text-align:center}
+      .side nav button b{position:absolute;top:2px;inset-inline-end:calc(50% - 22px);margin:0}
+      .main{padding-bottom:96px}
+      .ib{grid-template-columns:1fr;height:auto;min-height:0;overflow:visible}
+      .ib-list{border:0}.ib-thread{display:none}
+      .ib.has-open .ib-list{display:none}.ib.has-open .ib-thread{display:flex;min-height:60vh}
+      .back{display:inline-flex}
+      .two{grid-template-columns:1fr}
+      #toast{inset-block-end:84px}
+    }
+  </style>
+</Base>
