@@ -5,24 +5,26 @@ import { brand } from "../config.js";
 <Base title={`پنل معلم، ${brand}`} description="پنل معلم: صندوق ورودی، شاگردها، دیوار نتایج و پاسخ‌های آماده." cls="panel">
   <div class="shell">
     <aside class="side" id="side"></aside>
-    <main class="main" id="main"></main>
+    <div class="main"><div class="topbar" id="top"></div><main class="view" id="main"></main></div>
   </div>
 
   <script is:inline src="store.js"></script>
   <script is:inline>
-    const { fa, h, icon, kinds, days, save, reset, reply, first, lastT, ago, dur, code, avatar, toast, D } = CY;
+    const { fa, h, icon, kinds, days, save, reset, reply, first, lastT, ago, dur, code, avatar, toast, status, ping, askNotify, canNotify, badge, D } = CY;
     const BRAND = document.title.split("، ").pop();
     let d = CY.db();
     const T = d.teachers.find((t) => t.id === d.session);
     if (!T) location.replace("start");
 
     const NAV = [["overview", "نمای کلی", "home"], ["inbox", "صندوق ورودی", "inbox"], ["students", "شاگردها", "users"], ["wall", "دیوار نتایج", "trophy"], ["answers", "پاسخ‌های آماده", "zap"], ["settings", "تنظیمات", "settings"]];
-    const STATUS = [["open", "باز"], ["answered", "جواب‌داده"], ["star", "ستاره‌دار"], ["archived", "بایگانی"], ["any", "همه"]];
-    const st = { view: (location.hash.slice(1) || "overview"), kind: "all", status: "open", topic: "", q: "", open: null };
+    const STATUS = [["open", "باز"], ["answered", "جواب‌داده"], ["star", "ستاره‌دار"], ["archived", "بایگانی"], ["spam", "مشکوک"], ["any", "همه"]];
+    const st = { view: (location.hash.slice(1) || "overview"), kind: "all", status: "open", topic: "", q: "", open: null, bell: false };
     if (!NAV.some((n) => n[0] === st.view)) st.view = "overview";
 
     const $ = (id) => document.getElementById(id);
-    const mine = () => d.msgs.filter((m) => m.tid === T.id);
+    const mine = () => d.msgs.filter((m) => m.tid === T.id && !m.spam);
+    const spams = () => d.msgs.filter((m) => m.tid === T.id && m.spam);
+    const fresh = () => mine().filter((m) => m.nt).sort((a, b) => b.thread[b.thread.length - 1].at - a.thread[a.thread.length - 1].at);
     const isOpen = (m) => m.status === "new";
     const byId = (id) => d.msgs.find((m) => m.id === +id);
     const link = () => new URL("t?id=" + T.slug, location.href).href;
@@ -41,6 +43,23 @@ import { brand } from "../config.js";
         <div class="side-foot">
           <a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe", 15)}صفحه‌ی شاگرد</a>
           <button class="btn sm ghost" type="button" data-act="logout">${icon("logout", 15)}خروج</button>
+        </div>`;
+    }
+
+    /* ---------- topbar: وضعیت + اعلان‌ها ---------- */
+    function drawTop() {
+      const s = status(T), news = fresh(), np = canNotify();
+      badge(news.length);
+      $("top").innerHTML = h`
+        <button class="stt ${s.on ? "" : "off"}" type="button" data-act="quiet" aria-pressed="${!T.quiet}" title="با کلیک عوض می‌شه">
+          <i></i><span><b>${T.quiet ? "پاسخ‌گو نیستم" : "آنلاین"}</b><small>شاگردها می‌بینن: ${s.label}</small></span></button>
+        <div class="bellwrap">
+          <button class="btn icon bell" type="button" data-act="bell" aria-expanded="${st.bell}" aria-label="اعلان‌ها${news.length ? "، " + fa(news.length) + " تازه" : ""}">${icon("bell")}${news.length ? h`<b class="num">${fa(news.length)}</b>` : ""}</button>
+          ${st.bell ? h`<div class="pop card" role="dialog" aria-label="اعلان‌ها">
+            <header><b>تازه‌ها</b>${news.length ? h`<button class="btn sm ghost" type="button" data-act="readAll">همه رو دیدم</button>` : ""}</header>
+            ${news.length ? h`<ul>${news.slice(0, 8).map((m) => h`<li><button type="button" data-act="openMsg" data-id="${m.id}">${avatar(m.name, 34)}<span><b>${m.name}</b><small>${m.thread.length > 1 ? "ادامه‌ی گفت‌وگو" : kinds[m.kind].label}${m.topic ? " · " + m.topic : ""} · ${ago(m.thread[m.thread.length - 1].at)}</small><em>${m.thread[m.thread.length - 1].t || snip(m)}</em></span></button></li>`)}</ul>` : h`<p class="muted nil">خبر تازه‌ای نیست. هر پیام جدید این‌جا و روی زنگوله نشون داده می‌شه.</p>`}
+            <footer>${np === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}اعلان مرورگر رو روشن کن</button>` : np === "granted" ? h`<small class="muted">اعلان مرورگر روشنه: وقتی این صفحه جلوی چشمت نیست هم خبردار می‌شی.</small>` : h`<small class="muted">اعلان مرورگر برای این سایت بسته است.</small>`}</footer>
+          </div>` : ""}
         </div>`;
     }
 
@@ -101,9 +120,9 @@ import { brand } from "../config.js";
     /* ---------- inbox ---------- */
     function visible() {
       const q = st.q.trim();
-      return mine().filter((m) =>
+      return (st.status === "spam" ? spams() : mine()).filter((m) =>
         (st.kind === "all" || m.kind === st.kind) &&
-        (st.status === "any" || (st.status === "open" && isOpen(m)) || (st.status === "star" && m.star && m.status !== "archived") || m.status === st.status) &&
+        (st.status === "any" || st.status === "spam" || (st.status === "open" && isOpen(m)) || (st.status === "star" && m.star && m.status !== "archived") || m.status === st.status) &&
         (!st.topic || m.topic === st.topic) &&
         (!q || (m.name + " " + m.topic + " " + m.exam + " " + m.score + " " + m.thread.map((x) => x.t).join(" ")).includes(q))
       ).sort((a, b) => b.at - a.at);
@@ -132,8 +151,8 @@ import { brand } from "../config.js";
           ${avatar(m.name)}
           <span class="mm"><span class="l1"><b>${m.name}</b><small class="muted">${ago(m.at)}</small></span>
           <span class="l2">${snip(m)}</span>
-          <span class="l3"><span class="tag ${m.kind}">${m.kind === "q" && m.topic ? m.topic : kinds[m.kind].label}</span>${m.file ? h`<span class="mi">${icon("clip", 13)}</span>` : ""}${m.star ? h`<span class="mi star">${icon("star", 13)}</span>` : ""}${m.pub ? h`<span class="mi">${icon("globe", 13)}</span>` : ""}</span></span>
-        </button></li>`)}</ul>` : h`<div class="empty"><b>چیزی این‌جا نیست</b><span>${st.status === "open" ? "هیچ پیامی منتظر جواب نیست." : "با این فیلتر پیامی پیدا نشد."}</span></div>`;
+          <span class="l3">${m.nt ? h`<span class="tag fresh plain">تازه</span>` : ""}<span class="tag ${m.kind}">${m.kind === "q" && m.topic ? m.topic : kinds[m.kind].label}</span>${m.file ? h`<span class="mi">${icon("clip", 13)}</span>` : ""}${m.star ? h`<span class="mi star">${icon("star", 13)}</span>` : ""}${m.pub ? h`<span class="mi">${icon("globe", 13)}</span>` : ""}</span></span>
+        </button></li>`)}</ul>` : h`<div class="empty"><b>چیزی این‌جا نیست</b><span>${st.status === "open" ? "هیچ پیامی منتظر جواب نیست." : st.status === "spam" ? "پیام مشکوکی نیست." : "با این فیلتر پیامی پیدا نشد."}</span></div>`;
     }
     function drawThread() {
       const box = $("ib-thread");
@@ -153,19 +172,20 @@ import { brand } from "../config.js";
           </div>
         </header>
         <div class="th-body">
+          ${m.spam ? h`<div class="spambar">${icon("shield", 18)}<span><b>مشکوک علامت خورده</b> چون چند لینک توی متنش هست. تا تأیید نکنی توی صندوق اصلی نمیاد.</span><span class="row"><button class="btn sm" type="button" data-act="unspam">مشکوک نیست</button><button class="btn sm" type="button" data-act="del">${icon("trash", 14)}حذف</button></span></div>` : ""}
           <div class="chips"><span class="tag ${m.kind}">${kinds[m.kind].label}</span>${m.topic ? h`<span class="tag plain">${m.topic}</span>` : ""}${m.pub ? h`<span class="tag ok">در بانک جواب عمومی</span>` : ""}${m.wall ? h`<span class="tag ok">روی دیوار نتایج</span>` : ""}</div>
           ${m.kind === "result" ? h`<div class="scorecard"><div><small>${m.exam}</small><b>${m.score}</b></div><button class="btn sm ${m.wall ? "on" : ""}" type="button" data-act="wall" data-id="${m.id}">${icon("trophy", 15)}${m.wall ? "از دیوار بردار" : "بذار روی دیوار نتایج"}</button></div>` : ""}
           <div class="thread">
             ${m.thread.map((x, i) => (x.t || (i === 0 && m.file)) ? h`<div class="bub ${x.f}">${x.t}${i === 0 && m.file ? h`<span class="file">${icon("clip", 13)}${m.file}</span>` : ""}<small>${ago(x.at)}</small></div>` : "")}
           </div>
         </div>
-        ${m.status === "archived" ? h`<div class="th-foot muted">این پیام بایگانی شده.</div>` : h`
+        ${m.spam ? "" : m.status === "archived" ? h`<div class="th-foot muted">این پیام بایگانی شده.</div>` : h`
         <div class="th-foot">
           <div class="chips quick">${T.quick.map((q, i) => h`<button class="chip" type="button" data-act="quick" data-i="${i}">${q}</button>`)}</div>
           <textarea id="rp" placeholder="جواب بنویس… (Ctrl+Enter برای ارسال)" aria-label="جواب به ${m.name}"></textarea>
           <div class="opts">
             <div class="col">
-              ${sim.length ? h`<label class="check hl"><input type="checkbox" id="rp-all" checked /><span>همین جواب برای <b>${fa(sim.length)} سوال باز دیگه</b>‌ی «${m.topic}» هم بره <small class="muted">(${sim.slice(0, 3).map((x) => x.name).join("، ")}${sim.length > 3 ? "…" : ""})</small></span></label>` : ""}
+              ${sim.length ? h`<label class="check hl"><input type="checkbox" id="rp-all" ${st.bulk ? "checked" : ""} /><span>همین جواب برای <b>${fa(sim.length)} سوال باز دیگه</b>‌ی «${m.topic}» هم بره <small class="muted">(${sim.slice(0, 3).map((x) => x.name).join("، ")}${sim.length > 3 ? "…" : ""})</small></span></label>` : ""}
               ${m.kind === "q" ? h`<label class="check"><input type="checkbox" id="rp-pub" ${m.pub ? "checked" : ""} /><span>بذار توی بانک جواب عمومی (بدون اسم شاگرد)</span></label>` : ""}
             </div>
             <button class="btn pri" type="button" data-act="send">${icon("send", 16)}بفرست</button>
@@ -247,6 +267,17 @@ import { brand } from "../config.js";
           <div class="row"><button class="btn pri" type="submit">ذخیره</button></div>
         </form>
         <section class="card pad form">
+          <h2>${icon("shield")}امنیت و ضدهرزنامه</h2>
+          <p class="muted">این‌ها روی صفحه‌ی شاگرد فعاله:</p>
+          <ul class="sec">
+            <li>${icon("check", 15)}<span>تله‌ی ربات و حداقل زمان پر کردن فرم</span></li>
+            <li>${icon("check", 15)}<span>سقف ${fa(CY.LIMIT.n)} پیام در ده دقیقه و جلوگیری از پیام تکراری</span></li>
+            <li>${icon("check", 15)}<span>پیام‌های پر از لینک می‌رن توی «مشکوک» <b class="num">${fa(spams().length)}</b></span></li>
+            <li>${icon("check", 15)}<span>فقط عکس یا PDF، تا ۵ مگابایت</span></li>
+          </ul>
+          <p class="muted">توی دمو این بررسی‌ها فقط توی مرورگر انجام می‌شه. ورود با رمز و بررسی سمت سرور برای نسخه‌ی اصلی برنامه‌ریزی شده و هنوز ساخته نشده.</p>
+        </section>
+        <section class="card pad form">
           <h2>دمو</h2><p class="muted">این نسخه دمو است؛ همه‌ی داده‌ها فقط توی همین مرورگر ذخیره می‌شن.</p>
           <div class="row"><button class="btn" type="button" data-act="resetDemo">بازنشانی همه‌ی داده‌های دمو</button><button class="btn" type="button" data-act="logout">${icon("logout", 15)}خروج از پنل</button></div>
         </section>`;
@@ -255,13 +286,16 @@ import { brand } from "../config.js";
     /* ---------- draw + actions ---------- */
     const VIEWS = { overview: vOverview, inbox: vInbox, students: vStudents, wall: vWall, answers: vAnswers, settings: vSettings };
     function draw() {
-      drawSide();
+      drawSide(); drawTop();
       $("main").innerHTML = VIEWS[st.view]();
       $("main").dataset.view = st.view;
       if (st.view === "inbox") { drawList(); drawThread(); }
     }
     function go(v) { st.view = v; history.replaceState(null, "", "#" + v); draw(); window.scrollTo(0, 0); }
     function persist() { save(d); }
+    // معلم پیام رو دید: از «تازه» درمیاد و شاگرد «دیده شد» می‌بینه.
+    function seen(m) { if (!m || (!m.nt && m.readAt)) return false; m.nt = false; if (!m.readAt) m.readAt = Date.now(); return true; }
+    function beat() { T.seen = Date.now(); persist(); }
 
     function sendReply() {
       const m = byId(st.open), ta = $("rp");
@@ -271,6 +305,7 @@ import { brand } from "../config.js";
       const all = $("rp-all") && $("rp-all").checked ? similar(m).map((x) => x.id) : [];
       const pub = $("rp-pub");
       if (pub) m.pub = pub.checked;
+      T.seen = Date.now();
       reply(d, [m.id, ...all], text);
       toast(all.length ? "جواب برای " + fa(all.length + 1) + " نفر فرستاده شد." : "جواب برای " + m.name + " فرستاده شد.");
       draw();
@@ -278,13 +313,20 @@ import { brand } from "../config.js";
 
     const A = {
       nav: (b) => go(b.dataset.v),
-      logout: () => { d.session = null; persist(); location.href = "start"; },
+      logout: () => { d.session = null; T.seen = 0; persist(); location.href = "start"; },
+      quiet: () => { T.quiet = !T.quiet; T.seen = Date.now(); persist(); draw(); toast(T.quiet ? "به شاگردها گفته می‌شه فعلاً پاسخ‌گو نیستی." : "وضعیتت برای شاگردها شد «آنلاین»."); },
+      bell: () => { st.bell = !st.bell; drawTop(); },
+      readAll: () => { fresh().forEach(seen); persist(); st.bell = false; draw(); },
+      openMsg: (b) => { st.bell = false; st.bulk = false; st.kind = "all"; st.status = "any"; st.topic = ""; st.q = ""; st.open = +b.dataset.id; seen(byId(st.open)); persist(); go("inbox"); },
+      notif: () => askNotify(() => { drawTop(); if (canNotify() === "granted") toast("اعلان مرورگر روشن شد."); }),
+      unspam: () => { const m = byId(st.open); m.spam = false; m.nt = true; persist(); st.status = "open"; toast("به صندوق اصلی برگشت."); draw(); },
+      del: () => { d.msgs.splice(d.msgs.indexOf(byId(st.open)), 1); st.open = null; persist(); toast("حذف شد."); draw(); },
       copy: () => { try { navigator.clipboard.writeText(link()).then(() => toast("لینک کپی شد."), () => toast(link())); } catch (e) { toast(link()); } },
       kind: (b) => { st.kind = b.dataset.k; st.topic = ""; st.open = null; if (b.dataset.go) { st.status = "open"; st.q = ""; go("inbox"); } else draw(); },
       status: (b) => { st.status = b.dataset.s; st.topic = ""; st.open = null; draw(); },
       topic: (b) => { st.topic = st.topic === b.dataset.topic ? "" : b.dataset.topic; st.open = null; draw(); },
-      goTopic: (b) => { st.kind = "q"; st.status = "open"; st.q = ""; st.topic = b.dataset.topic; const f = visible()[0]; st.open = f ? f.id : null; go("inbox"); },
-      open: (b) => { st.open = +b.dataset.id; drawList(); drawThread(); const ta = $("rp"); if (ta && matchMedia("(min-width:900px)").matches) ta.focus(); },
+      goTopic: (b) => { st.kind = "q"; st.status = "open"; st.q = ""; st.topic = b.dataset.topic; const f = visible()[0]; st.open = f ? f.id : null; st.bulk = true; go("inbox"); },
+      open: (b) => { st.open = +b.dataset.id; st.bulk = !!st.topic; if (seen(byId(st.open))) { persist(); drawTop(); } drawList(); drawThread(); const ta = $("rp"); if (ta && matchMedia("(min-width:900px)").matches) ta.focus(); },
       back: () => { st.open = null; drawList(); drawThread(); },
       star: () => { const m = byId(st.open); m.star = !m.star; persist(); drawList(); drawThread(); },
       archive: () => { const m = byId(st.open); m.status = m.status === "archived" ? (lastT(m) && m.thread[m.thread.length - 1].f === "t" ? "answered" : "new") : "archived"; persist(); toast(m.status === "archived" ? "بایگانی شد." : "از بایگانی برگشت."); draw(); },
@@ -314,7 +356,17 @@ import { brand } from "../config.js";
       document.addEventListener("submit", (e) => { const k = e.target.dataset.form; if (!k) return; e.preventDefault(); F[k](e.target); });
       document.addEventListener("input", (e) => { if (e.target.id === "ib-q") { st.q = e.target.value; st.open = null; drawList(); drawThread(); } });
       document.addEventListener("keydown", (e) => { if (e.target.id === "rp" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReply(); });
-      window.addEventListener("storage", () => { d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) { Object.assign(T, t); d.teachers[d.teachers.indexOf(t)] = T; } if (st.view === "inbox") { drawSide(); drawList(); } else draw(); });
+      window.addEventListener("storage", () => {
+        const had = new Set(fresh().map((m) => m.id + ":" + m.thread.length));
+        d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) { Object.assign(T, t); d.teachers[d.teachers.indexOf(t)] = T; }
+        const got = fresh().filter((m) => !had.has(m.id + ":" + m.thread.length));
+        if (got.length) { const m = got[0], txt = got.length > 1 ? fa(got.length) + " پیام تازه رسید." : "پیام تازه از " + m.name; toast(txt); ping(txt, m.thread[m.thread.length - 1].t || snip(m)); }
+        if (st.view === "inbox") { drawSide(); drawTop(); drawList(); if (st.open && !byId(st.open)) { st.open = null; } if (!$("rp") || !$("rp").value) drawThread(); } else draw();
+      });
+      document.addEventListener("click", (e) => { if (st.bell && !e.target.closest(".bellwrap")) { st.bell = false; drawTop(); } });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && st.bell) { st.bell = false; drawTop(); } });
+      beat(); setInterval(beat, 6e4);
+      window.addEventListener("pagehide", () => { T.seen = 0; persist(); });
       draw();
     }
   </script>
@@ -335,7 +387,30 @@ import { brand } from "../config.js";
     .side-foot .btn.ghost{background:none;color:#a39fb6}
     .side :focus-visible{outline-color:var(--lime)}
 
-    .main{padding:28px clamp(16px,3vw,36px) 60px;display:grid;gap:18px;align-content:start;max-width:1180px;width:100%}
+    .main{padding:18px clamp(16px,3vw,36px) 60px;display:grid;gap:18px;align-content:start;max-width:1180px;width:100%}
+    .view{display:grid;gap:18px;align-content:start;min-width:0}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .stt{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 16px 5px 14px;text-align:start;min-width:0}
+    .stt:hover{border-color:var(--pri)}
+    .stt i{flex:none;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.2)}
+    .stt.off i{background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.2)}
+    .stt span{display:grid;line-height:1.45;min-width:0}.stt b{font-size:.86rem}.stt small{color:var(--muted);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bellwrap{position:relative;flex:none}
+    .bell{position:relative;background:var(--surface)}
+    .bell b{position:absolute;top:-6px;inset-inline-start:-6px;min-width:20px;background:#e5484d;color:#fff;border-radius:999px;font-size:.7rem;line-height:20px;text-align:center;padding-inline:5px}
+    .pop{position:absolute;inset-inline-end:0;top:calc(100% + 8px);width:min(360px,calc(100vw - 32px));z-index:30;box-shadow:0 24px 60px -18px rgba(20,14,50,.35);overflow:hidden}
+    .pop header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+    .pop ul{max-height:340px;overflow-y:auto}
+    .pop li button{width:100%;display:flex;gap:10px;align-items:flex-start;background:none;border:0;border-bottom:1px solid var(--line2);padding:10px 14px;text-align:start}
+    .pop li button:hover{background:var(--pri-soft)}
+    .pop li span:not(.av){display:grid;min-width:0;line-height:1.5}.pop li small{color:var(--muted);font-size:.74rem}
+    .pop li em{font-style:normal;font-size:.84rem;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pop .nil{padding:18px 14px;font-size:.88rem}
+    .pop footer{padding:10px 14px;background:var(--line2)}.pop footer small{font-size:.76rem}
+    .tag.fresh{background:#e5484d;color:#fff}
+    .spambar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:.88rem}
+    .spambar>span:first-of-type{flex:1;min-width:200px}
+    .sec{display:grid;gap:6px}.sec li{display:flex;gap:8px;align-items:center;font-size:.92rem}.sec .ic{color:var(--ok);flex:none}
     .head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
     .head h1{font-size:1.5rem;font-weight:800}
     .pad{padding:20px;display:grid;gap:12px;align-content:start}

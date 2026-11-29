@@ -39,6 +39,9 @@
     pay: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
     other: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1-4.5A8 8 0 1 1 21 12z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>',
+    shield: '<path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>'
   };
   const icon = (n, size) => raw('<svg class="ic" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || "") + "</svg>");
@@ -73,7 +76,7 @@
       const at = now - back;
       const thread = [{ f: "s", t: text, at }];
       if (x.reply) thread.push({ f: "t", t: x.reply[0], at: at + x.reply[1] });
-      msgs.push({ id: ++id, tid, kind, name, grade, at, topic: x.topic || "", exam: x.exam || "", score: x.score || "", file: x.file || "", status: x.reply ? "answered" : "new", star: !!x.star, wall: !!x.wall, pub: !!x.pub, me: !!x.me, thread });
+      msgs.push({ id: ++id, tid, kind, name, grade, at, topic: x.topic || "", exam: x.exam || "", score: x.score || "", file: x.file || "", status: x.reply ? "answered" : "new", nt: !x.reply && back < 2 * H, ns: false, readAt: 0, spam: false, star: !!x.star, wall: !!x.wall, pub: !!x.pub, me: !!x.me, thread });
     };
     const W = "رایتینگ", G = "گرامر";
     add("t1", "q", "سارا احمدی", "متوسط", 12 * M, "توی تمرین ۴ این هفته، مقدمه رو باید با نظر خودم شروع کنم یا با بازنویسی صورت سوال؟", { topic: W });
@@ -138,7 +141,7 @@
   }
   function send(d, tid, o) {
     const at = Date.now();
-    const m = Object.assign({ id: d.msgs.reduce((a, x) => Math.max(a, x.id), 1000) + 1, tid, at, topic: "", exam: "", score: "", file: "", status: "new", star: false, wall: false, pub: false, me: true }, o, { thread: [{ f: "s", t: o.text || "", at }] });
+    const m = Object.assign({ id: d.msgs.reduce((a, x) => Math.max(a, x.id), 1000) + 1, tid, at, topic: "", exam: "", score: "", file: "", status: "new", nt: true, ns: false, readAt: 0, spam: false, star: false, wall: false, pub: false, me: true }, o, { thread: [{ f: "s", t: o.text || "", at }] });
     delete m.text;
     d.msgs.push(m);
     save(d);
@@ -146,18 +149,48 @@
   }
   function reply(d, ids, text) {
     const at = Date.now();
-    d.msgs.forEach((m) => { if (ids.includes(m.id)) { m.thread.push({ f: "t", t: text, at }); m.status = "answered"; } });
+    d.msgs.forEach((m) => { if (ids.includes(m.id)) { m.thread.push({ f: "t", t: text, at }); m.status = "answered"; m.nt = false; m.ns = true; if (!m.readAt) m.readAt = at; } });
     save(d);
   }
 
   const first = (m) => m.thread[0].t;
   const lastT = (m) => { for (let i = m.thread.length - 1; i >= 0; i--) if (m.thread[i].f === "t") return m.thread[i]; return null; };
-  function away(t) {
-    if (t.quiet) return "فعلاً پاسخ‌گو نیست. پیامت ثبت می‌شه و فردا از ساعت " + fa(t.from) + " جواب می‌گیری.";
+  // وضعیت پاسخ‌گویی، همون‌طور که شاگرد می‌بینه.
+  // اگه معلم همین الان توی پنل باشه، ساعت کاری نادیده گرفته می‌شه.
+  const LIVE = 5 * M;
+  function status(t) {
+    if (t.quiet) return { on: false, live: false, label: "فعلاً پاسخ‌گو نیست", note: "معلم فعلاً پاسخ‌گو نیست. پیامت ثبت می‌شه و وقتی برگرده جواب می‌گیری." };
+    if (t.seen && Date.now() - t.seen < LIVE) return { on: true, live: true, label: "آنلاین · الان پاسخ‌گو", note: "" };
     const hr = new Date().getHours();
-    if (hr < t.from || hr >= t.to) return "الان خارج از ساعت پاسخ‌گوییه (" + fa(t.from) + " تا " + fa(t.to) + "). پیامت ثبت می‌شه و توی اولین فرصت جواب می‌گیری.";
-    return "";
+    if (hr >= t.from && hr < t.to) return { on: true, live: false, label: "پاسخ‌گو · ساعت " + fa(t.from) + " تا " + fa(t.to), note: "" };
+    return { on: false, live: false, label: "خارج از ساعت پاسخ‌گویی", note: "الان خارج از ساعت پاسخ‌گوییه (" + fa(t.from) + " تا " + fa(t.to) + "). پیامت ثبت می‌شه و توی اولین فرصت جواب می‌گیری." };
   }
+  const away = (t) => status(t).note;
+
+  // سپر ساده‌ی ضدهرزنامه. توی دمو فقط سمت مرورگر اجرا می‌شه.
+  const LIMIT = { n: 5, win: 10 * M, minMs: 2500, text: 1500, file: 5 * 1024 * 1024 };
+  const links = (s) => (String(s).match(/(https?:\/\/|www\.|t\.me\/|@[a-z0-9_]{4,})/gi) || []).length;
+  function guard(d, tid, o) {
+    const now = Date.now(), mineRecent = d.msgs.filter((m) => m.me && m.at > now - LIMIT.win);
+    if (o.trap) return { stop: "ارسال انجام نشد. صفحه رو تازه کن و دوباره امتحان کن." };
+    if (now - o.t0 < LIMIT.minMs) return { stop: "خیلی سریع بود. یه لحظه صبر کن و دوباره بفرست." };
+    if (mineRecent.length >= LIMIT.n) return { stop: "توی ده دقیقه‌ی اخیر " + fa(LIMIT.n) + " پیام فرستادی. چند دقیقه‌ی دیگه دوباره امتحان کن." };
+    if (o.text && mineRecent.some((m) => m.tid === tid && m.thread[0].t === o.text)) return { stop: "همین پیام رو چند لحظه پیش فرستادی. جوابش توی «پیام‌های من» میاد." };
+    if (o.file && o.file.size > LIMIT.file) return { stop: "حجم فایل باید کمتر از ۵ مگابایت باشه." };
+    if (o.file && !/^image\/|pdf$/.test(o.file.type)) return { stop: "فقط عکس یا PDF قبول می‌شه." };
+    return { spam: links(o.text) >= 2 };
+  }
+
+  // اعلان مرورگر (فقط اگه کاربر خودش اجازه داده باشه و صفحه جلوی چشمش نباشه).
+  const canNotify = () => ("Notification" in window ? Notification.permission : "none");
+  function ping(title, body) {
+    try { if (canNotify() === "granted" && document.hidden) new Notification(title, { body }); } catch (e) {}
+  }
+  function askNotify(done) {
+    try { Notification.requestPermission().then(done, done); } catch (e) { done(); }
+  }
+  function badge(n) { document.title = (n ? "(" + fa(n) + ") " : "") + document.title.replace(/^\([^)]*\)\s*/, ""); }
+
   function ago(t) {
     const m = Math.max(1, Math.round((Date.now() - t) / M));
     if (m < 60) return fa(m) + " دقیقه پیش";
@@ -184,5 +217,5 @@
     clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, 2600);
   }
 
-  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, db, save, reset, signup, send, reply, first, lastT, away, ago, dur, code, avatar, words, toast, D, H };
+  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, db, save, reset, signup, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
 })();

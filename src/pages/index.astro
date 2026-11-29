@@ -38,11 +38,18 @@ const compare = [
 const facts = [["۱", "لینک برای همه‌ی پیام‌ها"], ["۴", "دسته‌ی آماده برای پیام"], ["۶", "بخش توی پنل معلم"], ["۰", "نصب و راه‌اندازی"]];
 const faq = [
   ["برای چه معلم‌هایی مناسبه؟", "هر معلم یا مربی‌ای که خودش کلاس داره و شاگردهاش بهش پیام می‌دن؛ فرقی نمی‌کنه زبان درس بدی، ریاضی، موسیقی یا هر چیز دیگه. مبحث‌ها و سطح‌ها رو خودت تعریف می‌کنی."],
-  ["شاگرد باید حساب بسازه یا چیزی نصب کنه؟", "نه. لینک رو باز می‌کنه، نوع پیامش رو انتخاب می‌کنه و می‌فرسته. با کد پیگیری هم جوابش رو می‌بینه."],
+  ["شاگرد باید حساب بسازه یا چیزی نصب کنه؟", "نه. لینک رو باز می‌کنه، نوع پیامش رو انتخاب می‌کنه و می‌فرسته. جوابش رو هم توی «پیام‌های من» همون صفحه می‌بینه."],
   ["روی موبایل کار می‌کنه؟", "بله. هم صفحه‌ی شاگرد و هم پنل معلم برای موبایل طراحی شدن."],
   ["الان می‌شه واقعاً ازش استفاده کرد؟", "این نسخه یک دموی زنده است: همه‌ی بخش‌ها کار می‌کنن، ولی داده‌ها فقط توی مرورگر خودت می‌مونن و ورود رمز نداره. نسخه‌ی اصلی در حال ساخته."],
   ["هزینه‌اش چقدره؟", "هنوز قیمتی تعیین نشده. فعلاً دمو رایگان و بدون ثبت‌نام واقعی در دسترسه."]
 ];
+const alerts = [
+  ["زنگوله‌ی پنل", "هر پیام تازه روی زنگوله و عنوان صفحه شمرده می‌شه و با برچسب «تازه» توی صندوق میاد."],
+  ["شاگرد می‌دونه پیامش کجاست", "سه وضعیت روشن: در صف، معلم دید، جواب داده شد. جواب تازه با نشان قرمز روی «پیام‌های من» دیده می‌شه."],
+  ["وضعیت واقعی پاسخ‌گویی", "وقتی توی پنل هستی شاگرد «آنلاین» می‌بینه، حتی خارج از ساعت کاری. با یک کلیک هم می‌تونی بگی فعلاً نیستی."]
+];
+const shieldNow = ["تله‌ی ربات و حداقل زمان پر کردن فرم", "سقف تعداد پیام و جلوگیری از پیام تکراری", "پوشه‌ی «مشکوک» برای پیام‌های پر از لینک", "فقط عکس یا PDF، تا ۵ مگابایت"];
+const shieldNext = ["ورود معلم با رمز و کد یک‌بارمصرف", "بررسی ضدربات سمت سرور", "مسدود کردن فرستنده‌ی مزاحم"];
 const inboxIcon = '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>';
 const lanes = [["سوال درسی", "۶", "#a78bfa", 62], ["نتیجه و کارنامه", "۲", "#34d399", 154], ["ثبت‌نام و پرداخت", "۱", "#fbbf24", 246], ["بقیه", "۱", "#60a5fa", 338]];
 const ins = [[462, 50, "#a78bfa"], [492, 128, "#fbbf24"], [452, 204, "#34d399"], [494, 280, "#a78bfa"], [458, 352, "#60a5fa"]];
@@ -329,6 +336,52 @@ const ins = [[462, 50, "#a78bfa"], [492, 128, "#fbbf24"], [452, 204, "#34d399"],
     </div>
   </section>
 
+  <section class="light" id="safe">
+    <div class="in">
+      <p class="kicker">خبردار و امن</p>
+      <h2 class="rv">هیچ پیامی بی‌خبر نمی‌مونه، هیچ رباتی هم رد نمی‌شه</h2>
+      <ul class="alerts">
+        {alerts.map(([t, p], i) => (
+          <li class="rv" style={`--d:${i * 0.1}s`}>
+            <span class={`al-ic a${i}`} aria-hidden="true">
+              {i === 0 && <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="ring"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></g><circle class="dot" cx="18" cy="5" r="3.2" fill="#e5484d" stroke="none" /></svg>}
+              {i === 1 && <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="12" r="2.4" class="s1" /><circle cx="12" cy="12" r="2.4" class="s2" /><circle cx="20" cy="12" r="2.4" class="s3" /><path d="M6.6 12h3M14.6 12h3" /></svg>}
+              {i === 2 && <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" /><circle class="pulse" cx="12" cy="12" r="4" /></svg>}
+            </span>
+            <b>{t}</b><p>{p}</p>
+          </li>
+        ))}
+      </ul>
+      <div class="shield-grid">
+        <svg class="shield-svg rv" viewBox="0 0 420 260" role="img" aria-label="پیام‌های شاگردها از سپر رد می‌شن و ربات‌ها پشتش می‌مونن">
+          <defs>
+            <path id="okp1" d="M400 70 C300 70 250 120 150 126 L40 126" /><path id="okp2" d="M400 190 C300 190 250 140 150 134 L40 134" />
+            <path id="bad1" d="M400 110 L250 124" /><path id="bad2" d="M400 150 L250 136" /><path id="bad3" d="M400 30 L246 100" />
+          </defs>
+          <rect x="14" y="96" width="60" height="68" rx="14" fill="#fff" stroke="var(--line)" />
+          <g transform="translate(32 118)" fill="none" stroke="var(--pri)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" set:html={inboxIcon}></g>
+          <circle cx="210" cy="130" r="74" fill="none" stroke="var(--pri)" stroke-opacity=".25" stroke-width="2" stroke-dasharray="4 8"><animateTransform attributeName="transform" type="rotate" from="0 210 130" to="360 210 130" dur="40s" repeatCount="indefinite" /></circle>
+          <path d="M210 78 168 94v34c0 26 18 46 42 52 24-6 42-26 42-52V94z" fill="var(--pri)" />
+          <path d="m192 130 13 13 24-26" fill="none" stroke="var(--lime)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+          {["okp1", "okp2"].map((id, i) => <circle r="7" fill="#34d399"><animateMotion dur="4.4s" begin={`${i * 2.2}s`} repeatCount="indefinite"><mpath href={`#${id}`} /></animateMotion></circle>)}
+          {["bad1", "bad2", "bad3"].map((id, i) => (
+            <rect x="-7" y="-7" width="14" height="14" rx="3" fill="#e5484d">
+              <animateMotion dur="3.6s" begin={`${i * 1.2}s`} repeatCount="indefinite"><mpath href={`#${id}`} /></animateMotion>
+              <animate attributeName="opacity" values="1;1;0" keyTimes="0;.8;1" dur="3.6s" begin={`${i * 1.2}s`} repeatCount="indefinite" />
+            </rect>
+          ))}
+          <text x="404" y="248" text-anchor="start" font-size="12" fill="var(--muted)">■ ربات و هرزنامه</text>
+          <text x="170" y="248" text-anchor="start" font-size="12" fill="var(--muted)">● پیام شاگرد</text>
+        </svg>
+        <div class="shield-lists">
+          <div class="rv"><h3>توی همین دمو فعاله</h3><ul>{shieldNow.map((t) => <li class="ok">{t}</li>)}</ul></div>
+          <div class="rv" style="--d:.1s"><h3>برای نسخه‌ی اصلی <small>هنوز ساخته نشده</small></h3><ul>{shieldNext.map((t) => <li>{t}</li>)}</ul></div>
+          <p class="fineprint">توی دمو این بررسی‌ها فقط توی مرورگر اجرا می‌شن و جای محافظت سمت سرور رو نمی‌گیرن.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="faq" id="faq">
     <div class="in faq-in">
       <div><p class="kicker lime">سوال‌های پرتکرار</p><h2 class="rv">چیزهایی که معمولاً می‌پرسن</h2></div>
@@ -594,6 +647,32 @@ const ins = [[462, 50, "#a78bfa"], [492, 128, "#fbbf24"], [452, 204, "#34d399"],
     .cmp-r svg{flex:none;margin-top:4px}
     .cmp-r span:first-child{color:var(--muted);background:var(--bg)}.cmp-r span:first-child svg{color:var(--bad)}
     .cmp-r span:last-child{font-weight:600;background:var(--pri-soft)}.cmp-r span:last-child svg{color:var(--pri)}
+    .alerts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:36px 0 0}
+    .alerts li{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;display:grid;gap:6px;align-content:start}
+    .alerts p{color:var(--muted);font-size:.92rem}
+    .al-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri);margin-bottom:6px}
+    .al-ic.a1{background:var(--blue-soft);color:var(--blue)}.al-ic.a2{background:var(--ok-soft);color:var(--ok)}
+    .al-ic .ring{transform-origin:12px 4px;animation:ringb 2.6s ease-in-out infinite}
+    .al-ic .dot{animation:popd 2.6s ease-in-out infinite;transform-origin:18px 5px}
+    @keyframes ringb{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(14deg)}74%{transform:rotate(-12deg)}82%{transform:rotate(8deg)}90%{transform:rotate(-4deg)}}
+    @keyframes popd{0%,58%{transform:scale(0)}68%{transform:scale(1.25)}76%,100%{transform:scale(1)}}
+    .al-ic .s1,.al-ic .s2,.al-ic .s3{animation:stp 3.6s linear infinite}
+    .al-ic .s2{animation-delay:1.2s}.al-ic .s3{animation-delay:2.4s}
+    @keyframes stp{0%,30%{fill:currentColor}34%,100%{fill:transparent}}
+    .al-ic .pulse{transform-origin:12px 12px;animation:pls 2s ease-out infinite}
+    @keyframes pls{0%{transform:scale(1);opacity:.9}100%{transform:scale(2.7);opacity:0}}
+    .shield-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center;margin-top:48px}
+    .shield-svg{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:24px;font-family:inherit}
+    .shield-lists{display:grid;gap:20px}
+    .shield-lists h3{font-size:1.02rem;font-weight:800;margin-bottom:8px}
+    .shield-lists h3 small{font-weight:600;font-size:.74rem;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:2px 10px;margin-inline-start:6px}
+    .shield-lists ul{display:grid;gap:8px}
+    .shield-lists li{display:flex;gap:10px;align-items:center;color:var(--ink2);font-size:.95rem}
+    .shield-lists li::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:2px dashed var(--line)}
+    .shield-lists li.ok::before{border:0;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+    .fineprint{color:var(--muted);font-size:.82rem}
+    @media (prefers-reduced-motion:reduce){.al-ic *{animation:none!important}}
+    @media (max-width:860px){.alerts{grid-template-columns:1fr}.shield-grid{grid-template-columns:1fr;gap:24px}}
     .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:40px 0 0}
     .facts div{border-inline-start:3px solid var(--pri);padding-inline-start:16px}
     .facts dt{font-size:2.6rem;font-weight:800;line-height:1.2;color:var(--ink)}
