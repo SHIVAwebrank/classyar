@@ -107,8 +107,7 @@ import { brand } from "../config.js";
       const list = bank();
       return h`<label class="search card"><span class="sr">جست‌وجو</span>${icon("search", 16)}<input id="bq" type="search" placeholder="توی سوال‌های جواب‌داده‌شده بگرد…" /></label>
         <div id="bl">${bankList(list)}</div>
-        <section class="card pad"><h2>پرسش‌های پرتکرار</h2>${T.faq.map((f) => h`<details class="qa"><summary>${f.q}</summary><p>${f.a}</p></details>`)}</section>
-        ${wallList().length ? h`<h2 class="subh">نتیجه‌های شاگردها</h2>${vWall()}` : ""}`;
+        <section class="card pad"><h2>پرسش‌های پرتکرار</h2>${T.faq.map((f) => h`<details class="qa"><summary>${f.q}</summary><p>${f.a}</p></details>`)}</section>`;
     }
     const bankList = (list) => list.length ? h`<ul class="bank">${list.map((m) => h`<li class="card"><span class="tag q">${m.topic || "سوال درسی"}</span><b>${first(m)}</b><p>${lastT(m).t}</p></li>`)}</ul>` : h`<div class="card empty"><b>چیزی پیدا نشد</b><span>سوالت رو از بخش «پیام جدید» بپرس.</span></div>`;
     function vWall() {
@@ -116,24 +115,10 @@ import { brand } from "../config.js";
       return list.length ? h`<div class="wall">${list.map((m) => h`<div class="card res"><div class="rk">${m.score}</div><b>${m.name}</b><small class="muted">${[m.exam, m.grade].filter(Boolean).join(" · ")}</small>${first(m) ? h`<p>«${first(m)}»</p>` : ""}</div>`)}</div>` : h`<div class="card empty"><b>هنوز نتیجه‌ای این‌جا نیست</b></div>`;
     }
 
-    // کانال (فقط معلم می‌نویسه) و گروه (همه می‌نویسن)
-    const fileV = (p) => { const got = !p.price || d.bought.includes(p.id); return h`<span class="fcard"><span class="file">${icon("clip", 13)}${p.file}</span><b>${p.price ? CY.toman(p.price) : "رایگان"}</b><button class="btn sm ${got ? "" : "pri"}" type="button" data-act="${got ? "getfile" : "buy"}" data-id="${p.id}">${got ? "دریافت فایل" : "خرید"}</button></span>`; };
-    const postV = (p) => { const own = p.by === "s" && p.me; return h`<div class="bub ${own ? "t" : "s"}">${own ? "" : h`<b class="who ${p.by === "t" ? "tch" : ""}">${p.name}${p.by === "t" ? " · معلم" : ""}</b>`}${p.text}${p.file ? fileV(p) : ""}<small>${ago(p.at)}</small></div>`; };
-    function vRooms() {
-      const rooms = d.rooms.filter((r) => r.tid === T.id);
-      if (!rooms.length) return h`<div class="card empty"><b>هنوز کانال یا گروهی ساخته نشده</b></div>`;
-      const r = rooms.find((x) => x.id === st.room) || rooms[0]; st.room = r.id;
-      return h`<div class="chips rooms">${rooms.map((x) => h`<button class="chip" type="button" data-act="room" data-id="${x.id}" aria-pressed="${x.id === r.id}">${icon(x.type === "channel" ? "mega" : "users", 14)}${x.name}</button>`)}</div>
-        <section class="card room"><p class="rinfo">${r.type === "channel" ? "کانال: فقط معلم می‌نویسه. اطلاعیه‌ها و فایل‌ها این‌جاست." : "گروه: همه‌ی شاگردها و معلم با هم حرف می‌زنن."}</p>
-          <div class="thread feed">${r.posts.length ? r.posts.map(postV) : h`<p class="muted">هنوز چیزی این‌جا نیست.</p>`}</div>
-          ${r.type === "group" ? h`<form class="gform" id="gf"><input id="g-name" placeholder="اسمت" aria-label="اسمت" maxlength="40" value="${st.saved.name || ""}" /><div class="follow"><input id="g-text" placeholder="پیامت به گروه…" aria-label="پیام به گروه" maxlength="500" /><button class="btn icon pri" type="submit" aria-label="بفرست">${icon("send", 16)}</button></div></form>` : ""}
-        </section>`;
-    }
-
     function chrome() {
       const s = status(T), n = unread().length;
       badge(n);
-      const TABS = [["new", "پیام به معلم"], ["mine", "پیام‌های من"], ["rooms", "کانال و گروه"], ["bank", "بانک جواب"]];
+      const TABS = [["new", "پیام جدید"], ["mine", "پیام‌های من"], ["bank", "بانک جواب"], ["wall", "دیوار نتایج"]];
       $("pill").className = "pill " + (s.on ? (s.live ? "live" : "") : "off");
       $("pill").innerHTML = h`<i></i>${s.label}`;
       $("tabs").innerHTML = h`${TABS.map(([k, l]) => h`<button type="button" role="tab" data-act="tab" data-t="${k}" aria-selected="${st.tab === k}">${l}${k === "mine" && n ? h`<b class="nb num" aria-label="${fa(n)} جواب تازه">${fa(n)}</b>` : ""}</button>`)}`;
@@ -142,7 +127,7 @@ import { brand } from "../config.js";
     }
     function draw() {
       const a = away(T);
-      const V = { new: vNew, mine: vMine, bank: vBank, wall: vWall, rooms: vRooms };
+      const V = { new: vNew, mine: vMine, bank: vBank, wall: vWall };
       if (st.tab === "mine") {
         // جواب‌های تازه همین یک‌بار برجسته می‌شن و بعد «دیده‌شده» حساب می‌شن.
         const u = unread();
@@ -188,10 +173,7 @@ import { brand } from "../config.js";
       document.addEventListener("click", (e) => {
         const b = e.target.closest("[data-act]"); if (!b) return;
         const a = b.dataset.act;
-        if (a === "room") { st.room = b.dataset.id; draw(); }
-        else if (a === "buy") { d = CY.db(); d.bought.push(+b.dataset.id); CY.save(d); draw(); toast("خرید ثبت شد. توی نسخه‌ی آزمایشی پرداخت واقعی وصل نیست."); }
-        else if (a === "getfile") toast("توی نسخه‌ی آزمایشی فایل واقعی بارگذاری نشده.");
-        else if (a === "tab") { st.tab = b.dataset.t; st.sent = null; draw(); }
+        if (a === "tab") { st.tab = b.dataset.t; st.sent = null; draw(); }
         else if (a === "again") { st.sent = null; st.ask = false; st.t0 = Date.now(); draw(); }
         else if (a === "ask" || a === "guide") { st.ask = a === "ask"; draw(); if (st.ask) $("f-name").focus(); }
         else if (a === "enrolled") { d = CY.db(); d.teachers.find((x) => x.id === T.id).saved++; CY.save(d); toast("عالیه! اگه سوالی موند، «هنوز سوال دارم» رو بزن."); }
@@ -212,13 +194,6 @@ import { brand } from "../config.js";
       document.addEventListener("submit", (e) => {
         e.preventDefault();
         if (e.target.id === "f") return submit(e.target);
-        if (e.target.id === "gf") {
-          const name = $("g-name").value.trim(), text = $("g-text").value.trim();
-          if (!name) return $("g-name").focus();
-          if (!text) return $("g-text").focus();
-          st.saved.name = name; d = CY.db();
-          CY.post(d, st.room, { by: "s", name, text, me: true }); draw(); $("g-text").focus(); return;
-        }
         if (e.target.classList.contains("follow")) {
           const text = e.target.t.value.trim(); if (!text) return;
           d = CY.db(); const m = d.msgs.find((x) => x.id === +e.target.dataset.id);
@@ -232,7 +207,7 @@ import { brand } from "../config.js";
         if (got.length) { const txt = T.name + " جواب داد."; toast(txt); ping(txt, lastT(got[0]).t); }
         // فرمِ در حال نوشتن دست نمی‌خوره؛ فقط وضعیت و نشان‌ها تازه می‌شن.
         const typing = st.tab === "mine" && document.activeElement && document.activeElement.name === "t" && document.activeElement.value;
-        if ((st.tab === "new" && !st.sent && !(st.kind === "pay" && !st.ask)) || st.tab === "bank" || typing || (st.tab === "rooms" && $("g-text") && $("g-text").value)) chrome(); else draw();
+        if ((st.tab === "new" && !st.sent && !(st.kind === "pay" && !st.ask)) || st.tab === "bank" || typing) chrome(); else draw();
       });
       setInterval(chrome, 3e4);
       draw();
@@ -320,16 +295,6 @@ import { brand } from "../config.js";
     .dir a{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px}
     .dir a:hover{border-color:var(--pri)}.dir span:not(.av){flex:1;display:grid;line-height:1.5}.dir small{color:var(--muted)}.dir .ic{transform:scaleX(-1);color:var(--muted)}
     .tp-foot{max-width:640px;margin:0 auto;padding:0 16px 32px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.8rem}
-    .subh{font-size:1rem;font-weight:700;margin-top:6px}
-    .rooms .chip{gap:6px}
-    .room{padding:16px;display:grid;gap:14px}
-    .rinfo{background:var(--line2);color:var(--muted);border-radius:10px;padding:6px 12px;font-size:.84rem;text-align:center}
-    .feed{max-height:52vh;overflow-y:auto;padding:2px}
-    .bub .who{font-size:.78rem;color:var(--pri2)}.bub .who.tch{color:var(--ok)}
-    .fcard{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:4px}
-    .fcard b{font-size:.86rem;margin-inline-start:auto}
-    .gform{display:grid;gap:8px;border-top:1px solid var(--line2);padding-top:12px}
-    .gform #g-name{max-width:200px}
     .tp-foot a:not(.logo),.peek a{color:var(--pri2);font-weight:600;text-decoration:underline}
     .peek{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line2);padding-top:12px;margin-top:6px}
     .tp-foot .logo{font-size:.95rem}.tp-foot .logo i{width:20px;height:20px;border-radius:6px}
