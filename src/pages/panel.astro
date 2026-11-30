@@ -16,10 +16,11 @@ import { brand } from "../config.js";
     const T = d.teachers.find((t) => t.id === d.session);
     if (!T) location.replace("start");
 
-    const NAV = [["overview", "نمای کلی", "home"], ["inbox", "گفت‌وگوها", "inbox"], ["students", "شاگردها", "users"], ["wall", "دیوار نتایج", "trophy"], ["answers", "پاسخ‌های آماده", "zap"], ["settings", "تنظیمات", "settings"]];
+    const NAV = [["overview", "خانه", "home"], ["inbox", "گفت‌وگوها", "inbox"], ["rooms", "کانال و گروه", "mega"], ["settings", "تنظیمات", "settings"]];
+    const MORE = ["students", "wall", "answers"];
     const STATUS = [["open", "باز"], ["answered", "جواب‌داده"], ["star", "ستاره‌دار"], ["archived", "بایگانی"], ["spam", "مشکوک"], ["any", "همه"]];
     const st = { view: (location.hash.slice(1) || "overview"), kind: "all", status: "open", topic: "", q: "", open: null, bell: false };
-    if (!NAV.some((n) => n[0] === st.view)) st.view = "overview";
+    if (!NAV.some((n) => n[0] === st.view) && !MORE.includes(st.view)) st.view = "overview";
 
     const $ = (id) => document.getElementById(id);
     const mine = () => d.msgs.filter((m) => m.tid === T.id && !m.spam);
@@ -29,16 +30,18 @@ import { brand } from "../config.js";
     const byId = (id) => d.msgs.find((m) => m.id === +id);
     const link = () => new URL("t?id=" + T.slug, location.href).href;
     const snip = (m) => (m.kind === "result" ? [m.score, m.exam].filter(Boolean).join(" · ") : first(m));
+    const myRooms = () => d.rooms.filter((r) => r.tid === T.id);
+    const roomNew = () => myRooms().reduce((a, r) => a + r.posts.filter((p) => p.by === "s" && p.at > (r.seenT || 0)).length, 0);
     const similar = (m) => (m.kind === "q" && m.topic ? mine().filter((x) => x.id !== m.id && x.kind === "q" && x.topic === m.topic && isOpen(x)) : []);
 
     /* ---------- sidebar ---------- */
     function drawSide() {
-      const n = mine().filter(isOpen).length;
+      const n = mine().filter(isOpen).length, rn = roomNew(), cur = MORE.includes(st.view) ? "settings" : st.view;
       $("side").innerHTML = h`
         <a class="logo" href="./"><i>${icon("inbox", 16)}</i><span>${BRAND}</span></a>
         <div class="me">${avatar(T.name, 40)}<div><b>${T.name}</b><small>${T.subject}</small><small dir="ltr" class="un">@${T.slug}</small></div></div>
         <nav aria-label="بخش‌های پنل">
-          ${NAV.map(([k, label, ic]) => h`<button type="button" data-act="nav" data-v="${k}" aria-current="${st.view === k ? "page" : "false"}">${icon(ic)}<span>${label}</span>${k === "inbox" && n ? h`<b class="num">${fa(n)}</b>` : ""}</button>`)}
+          ${NAV.map(([k, label, ic]) => h`<button type="button" data-act="nav" data-v="${k}" aria-current="${cur === k ? "page" : "false"}">${icon(ic)}<span>${label}</span>${k === "inbox" && n ? h`<b class="num">${fa(n)}</b>` : ""}${k === "rooms" && rn ? h`<b class="num">${fa(rn)}</b>` : ""}</button>`)}
         </nav>
         <div class="side-foot">
           <a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe", 15)}صفحه‌ی شاگرد</a>
@@ -49,7 +52,7 @@ import { brand } from "../config.js";
     /* ---------- topbar: وضعیت + اعلان‌ها ---------- */
     function drawTop() {
       const s = status(T), news = fresh(), np = canNotify();
-      badge(news.length);
+      badge(news.length + roomNew());
       $("top").innerHTML = h`
         <button class="stt ${s.on ? "" : "off"}" type="button" data-act="quiet" aria-pressed="${!T.quiet}" title="با کلیک عوض می‌شه">
           <i></i><span><b>${T.quiet ? "پاسخ‌گو نیستم" : "آنلاین"}</b><small>شاگردها می‌بینن: ${s.label}</small></span></button>
@@ -94,6 +97,8 @@ import { brand } from "../config.js";
           <div class="row"><button class="btn pri sm" type="button" data-act="onbDone">فهمیدم، ببندش</button></div>
         </section>` : ""}
 
+        ${canNotify() === "default" ? h`<section class="card pad notifbar"><div><b>${icon("bell")}اعلان رو روشن کن</b><p class="muted">تا وقتی این صفحه جلوی چشمت نیست هم با هر پیام تازه خبردار بشی.</p></div><button class="btn pri" type="button" data-act="notif">روشن کن</button></section>` : ""}
+
         <section class="card linkcard">
           <div><small>لینک اختصاصی تو</small><b dir="ltr">${location.host + location.pathname.replace(/[^/]*$/, "")}t?id=${T.slug}</b><p>این لینک رو به شاگردهات بده یا هر جا خواستی بذار. هر پیامی که از این‌جا بیاد، مستقیم و دسته‌بندی‌شده می‌رسه به همین پنل.</p></div>
           <div class="row"><button class="btn lime" type="button" data-act="copy">${icon("copy")}کپی لینک</button><a class="btn" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe")}باز کن</a></div>
@@ -105,21 +110,6 @@ import { brand } from "../config.js";
           ${stat("میانگین زمان پاسخ", avg, "clock")}
           ${stat("حل‌شده با جواب آماده", fa(T.saved), "zap")}
         </section>
-
-        <div class="grid2">
-          <section class="card pad">
-            <h2>پیام‌های ۷ روز اخیر</h2>
-            <div class="bars" role="img" aria-label="تعداد پیام‌های هر روز در هفته‌ی اخیر">
-              ${bars.map((b) => h`<div><span class="num">${fa(b.n)}</span><i style="height:${Math.max(4, (b.n / max) * 100)}%"></i><small>${b.l}</small></div>`)}
-            </div>
-          </section>
-          <section class="card pad">
-            <h2>پیام‌های باز، به تفکیک دسته</h2>
-            <ul class="split">
-              ${kc.map(([k, n]) => h`<li><button type="button" data-act="kind" data-k="${k}" data-go="1"><span class="tag ${k}">${kinds[k].label}</span><i><u style="width:${open.length ? (n / open.length) * 100 : 0}%" class="${k}"></u></i><b class="num">${fa(n)}</b></button></li>`)}
-            </ul>
-          </section>
-        </div>
 
         <section class="card pad">
           <h2>${icon("layers")}سوال‌های تکراری</h2>
@@ -265,6 +255,11 @@ import { brand } from "../config.js";
       const hrs = (sel) => Array.from({ length: 25 }, (_, i) => h`<option value="${i}" ${i === sel ? "selected" : ""}>${fa(i)}:۰۰</option>`);
       return h`
         <header class="head"><div><h1>تنظیمات</h1></div></header>
+        <div class="more">
+          <button class="card" type="button" data-act="nav" data-v="students">${icon("users")}<b>شاگردها</b><small>هر کی پیام داده</small></button>
+          <button class="card" type="button" data-act="nav" data-v="wall">${icon("trophy")}<b>دیوار نتایج</b><small>نتیجه‌های عمومی</small></button>
+          <button class="card" type="button" data-act="nav" data-v="answers">${icon("zap")}<b>پاسخ‌های آماده</b><small>پرتکرارها و جواب سریع</small></button>
+        </div>
         <form class="card pad form" data-form="settings">
           <h2>پروفایل عمومی</h2>
           <div class="two"><label>نام نمایشی<input name="name" value="${T.name}" required /></label><label>درس<input name="subject" value="${T.subject}" required /></label></div>
@@ -299,8 +294,29 @@ import { brand } from "../config.js";
         </section>`;
     }
 
+    /* ---------- channels + groups ---------- */
+    function vRooms() {
+      const rooms = myRooms(), r = rooms.find((x) => x.id === st.room) || rooms[0];
+      if (r) { st.room = r.id; if (r.posts.some((p) => p.by === "s" && p.at > (r.seenT || 0))) { r.seenT = Date.now(); persist(); } }
+      const postT = (p) => h`<div class="bub ${p.by === "t" ? "t" : "s"}">${p.by === "t" ? "" : h`<b class="who">${p.name}</b>`}${p.text}${p.file ? h`<span class="file">${icon("clip", 13)}${p.file} · ${p.price ? CY.toman(p.price) : "رایگان"}</span>` : ""}<small>${ago(p.at)} · <button class="lnk" type="button" data-act="delPost" data-id="${p.id}">حذف</button></small></div>`;
+      return h`
+        <header class="head"><div><h1>کانال و گروه</h1><p class="muted">توی کانال فقط تو می‌نویسی. توی گروه شاگردها هم با هم حرف می‌زنن. هر دو توی صفحه‌ی شاگردها دیده می‌شن.</p></div></header>
+        <div class="chips">${rooms.map((x) => h`<button class="chip" type="button" data-act="room" data-id="${x.id}" aria-pressed="${r && x.id === r.id}">${icon(x.type === "channel" ? "mega" : "users", 14)}${x.name}</button>`)}</div>
+        ${r ? h`<section class="card roomc">
+          <header class="th-head"><div class="who"><b>${r.name}</b><small class="muted">${r.type === "channel" ? "کانال · فقط تو می‌نویسی" : "گروه · همه می‌نویسن"} · ${fa(r.posts.length)} پیام</small></div><button class="btn sm ghost" type="button" data-act="delRoom">${icon("trash", 14)}حذف</button></header>
+          <div class="th-body"><div class="thread">${r.posts.length ? r.posts.map(postT) : h`<p class="muted">هنوز چیزی ننوشتی. اولین پیام رو از پایین بفرست.</p>`}</div></div>
+          <form class="th-foot" data-form="post">
+            <textarea name="t" placeholder="${r.type === "channel" ? "اطلاعیه یا توضیح فایل رو بنویس…" : "پیامت به گروه…"}" aria-label="متن پیام"></textarea>
+            <div class="opts"><div class="two"><label>فایل (اختیاری)<input type="file" name="f" /></label><label>قیمت به تومان<input name="p" inputmode="numeric" placeholder="خالی یعنی رایگان" /></label></div>
+              <button class="btn pri" type="submit">${icon("send", 16)}بفرست</button></div>
+          </form></section>` : h`<div class="card empty"><b>هنوز کانال یا گروهی نداری</b><span>از فرم پایین یکی بساز.</span></div>`}
+        <form class="card pad form" data-form="room"><h2>${icon("plus")}کانال یا گروه تازه</h2>
+          <div class="two"><label>اسم<input name="n" required maxlength="40" placeholder="مثلاً فایل‌های ترم بهار" /></label><label>نوع<select name="k"><option value="channel">کانال (فقط من می‌نویسم)</option><option value="group">گروه (همه می‌نویسن)</option></select></label></div>
+          <div class="row"><button class="btn" type="submit">بساز</button></div></form>`;
+    }
+
     /* ---------- draw + actions ---------- */
-    const VIEWS = { overview: vOverview, inbox: vInbox, students: vStudents, wall: vWall, answers: vAnswers, settings: vSettings };
+    const VIEWS = { rooms: vRooms, overview: vOverview, inbox: vInbox, students: vStudents, wall: vWall, answers: vAnswers, settings: vSettings };
     function draw() {
       drawSide(); drawTop();
       $("main").innerHTML = VIEWS[st.view]();
@@ -334,7 +350,10 @@ import { brand } from "../config.js";
       bell: () => { st.bell = !st.bell; drawTop(); },
       readAll: () => { fresh().forEach(seen); persist(); st.bell = false; draw(); },
       openMsg: (b) => { st.bell = false; st.bulk = false; st.kind = "all"; st.status = "any"; st.topic = ""; st.q = ""; st.open = +b.dataset.id; seen(byId(st.open)); persist(); go("inbox"); },
-      notif: () => askNotify(() => { drawTop(); if (canNotify() === "granted") toast("اعلان مرورگر روشن شد."); }),
+      room: (b) => { st.room = b.dataset.id; draw(); },
+      delPost: (b) => { const r = myRooms().find((x) => x.id === st.room); r.posts = r.posts.filter((p) => p.id !== +b.dataset.id); persist(); draw(); },
+      delRoom: () => { if (!confirm("این کانال یا گروه با همه‌ی پیام‌هاش حذف بشه؟")) return; d.rooms = d.rooms.filter((x) => x.id !== st.room); st.room = null; persist(); draw(); },
+      notif: () => askNotify(() => { draw(); if (canNotify() === "granted") toast("اعلان مرورگر روشن شد."); }),
       unspam: () => { const m = byId(st.open); m.spam = false; m.nt = true; persist(); st.status = "open"; toast("به صندوق اصلی برگشت."); draw(); },
       del: () => { d.msgs.splice(d.msgs.indexOf(byId(st.open)), 1); st.open = null; persist(); toast("حذف شد."); draw(); },
       copy: () => { try { navigator.clipboard.writeText(link()).then(() => toast("لینک کپی شد."), () => toast(link())); } catch (e) { toast(link()); } },
@@ -356,7 +375,15 @@ import { brand } from "../config.js";
       onbDone: () => { T.fresh = false; persist(); draw(); },
       resetDemo: () => { reset(); location.href = "start"; }
     };
+    const en = (s) => String(s).replace(/[۰-۹]/g, (c) => "۰۱۲۳۴۵۶۷۸۹".indexOf(c));
     const F = {
+      post: (f) => {
+        const text = f.t.value.trim(), file = f.f.files[0];
+        if (!text && !file) return f.t.focus();
+        CY.post(d, st.room, { by: "t", name: T.name, text, file: file ? file.name : "", price: file ? parseInt(en(f.p.value).replace(/\D/g, ""), 10) || 0 : 0 });
+        draw(); toast("فرستاده شد.");
+      },
+      room: (f) => { const n = f.n.value.trim(); if (!n) return; st.room = CY.mkRoom(d, T.id, f.k.value, n).id; draw(); toast("ساخته شد."); },
       faq: (f) => { T.faq.push({ q: f.q.value.trim(), a: f.a.value.trim() }); persist(); draw(); toast("اضافه شد."); },
       quick: (f) => { T.quick.push(f.t.value.trim()); persist(); draw(); toast("اضافه شد."); },
       settings: (f) => {
@@ -375,11 +402,14 @@ import { brand } from "../config.js";
       document.addEventListener("input", (e) => { if (e.target.id === "ib-q") { st.q = e.target.value; st.open = null; drawList(); drawThread(); } });
       document.addEventListener("keydown", (e) => { if (e.target.id === "rp" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReply(); });
       window.addEventListener("storage", () => {
-        const had = new Set(fresh().map((m) => m.id + ":" + m.thread.length));
+        const had = new Set(fresh().map((m) => m.id + ":" + m.thread.length)), rn0 = roomNew();
         d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) { Object.assign(T, t); d.teachers[d.teachers.indexOf(t)] = T; }
         const got = fresh().filter((m) => !had.has(m.id + ":" + m.thread.length));
         if (got.length) { const m = got[0], txt = got.length > 1 ? fa(got.length) + " پیام تازه رسید." : "پیام تازه از " + m.name; toast(txt); ping(txt, m.thread[m.thread.length - 1].t || snip(m)); }
-        if (st.view === "inbox") { drawSide(); drawTop(); drawList(); if (st.open && !byId(st.open)) { st.open = null; } if (!$("rp") || !$("rp").value) drawThread(); } else draw();
+        if (roomNew() > rn0) { toast("پیام تازه توی گروه."); ping("پیام تازه توی گروه", T.name); }
+        const busy = st.view === "rooms" && document.querySelector("[data-form=post] textarea") && document.querySelector("[data-form=post] textarea").value;
+        if (busy) { drawSide(); drawTop(); }
+        else if (st.view === "inbox") { drawSide(); drawTop(); drawList(); if (st.open && !byId(st.open)) { st.open = null; } if (!$("rp") || !$("rp").value) drawThread(); } else draw();
       });
       document.addEventListener("click", (e) => { if (st.bell && !e.target.closest(".bellwrap")) { st.bell = false; drawTop(); } });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && st.bell) { st.bell = false; drawTop(); } });
@@ -435,6 +465,15 @@ import { brand } from "../config.js";
     .spambar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:.88rem}
     .spambar>span:first-of-type{flex:1;min-width:200px}
     .sec{display:grid;gap:6px}.sec li{display:flex;gap:8px;align-items:center;font-size:.92rem}.sec .ic{color:var(--ok);flex:none}
+    .card.notifbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;grid-auto-flow:column}
+    .notifbar b{display:flex;gap:8px;align-items:center}
+    .more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:720px}
+    .more button{display:grid;gap:2px;justify-items:start;padding:14px;text-align:start;color:var(--ink)}
+    .more button:hover{border-color:var(--pri)}.more .ic{color:var(--pri)}.more small{color:var(--muted);font-size:.78rem}
+    .roomc{display:flex;flex-direction:column;overflow:hidden;max-width:820px}
+    .roomc .th-body{max-height:46vh;min-height:140px;background:#fbfafd}
+    .bub .who{font-size:.78rem;color:var(--pri2)}
+    .lnk{background:none;border:0;padding:0;font-size:inherit;color:inherit;text-decoration:underline}
     .head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
     .head h1{font-size:1.5rem;font-weight:800}
     .pad{padding:20px;display:grid;gap:12px;align-content:start}
@@ -525,6 +564,7 @@ import { brand } from "../config.js";
     .form{max-width:720px}
 
     @media (max-width:1000px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+    @media (max-width:560px){.more{grid-template-columns:1fr}}
     @media (max-width:860px){
       .shell{grid-template-columns:1fr}
       .side{position:fixed;inset:auto 0 0 0;height:auto;z-index:20;padding:6px 8px calc(6px + env(safe-area-inset-bottom));flex-direction:row}
