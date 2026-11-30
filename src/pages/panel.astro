@@ -90,8 +90,8 @@ import { brand } from "../config.js";
           <h2>${icon("check")}حسابت ساخته شد. از این‌جا به بعد سه قدم مونده</h2>
           <ol>
             <li><b>۱</b><div><strong>لینک اختصاصی‌ت رو بردار</strong><p>همین لینک پایین. فقط مال توئه و با نام کاربری‌ت ساخته شده.</p></div><button class="btn sm" type="button" data-act="copy">${icon("copy", 14)}کپی لینک</button></li>
-            <li><b>۲</b><div><strong>به شاگردهات بده</strong><p>شاگرد حساب نمی‌خواد. لینک رو باز می‌کنه، نوع پیامش رو انتخاب می‌کنه و می‌فرسته. برای امتحان، خودت یک پیام بفرست.</p></div><a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("send", 14)}یک پیام آزمایشی بفرست</a></li>
-            <li><b>۳</b><div><strong>همین‌جا جواب بده</strong><p>هر پیام با برچسبش توی «گفت‌وگوها» میاد و زنگوله‌ی بالا خبرت می‌کنه. جوابت توی همون صفحه‌ی شاگرد دیده می‌شه.</p></div><button class="btn sm" type="button" data-act="nav" data-v="inbox">${icon("inbox", 14)}گفت‌وگوها</button></li>
+            <li><b>۲</b><div><strong>به شاگردهات بده</strong><p>شاگرد حساب نمی‌خواد. لینک رو باز می‌کنه، اسم و پیامش رو می‌نویسه و می‌فرسته. برای امتحان، خودت یک پیام بفرست.</p></div><a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("send", 14)}یک پیام آزمایشی بفرست</a></li>
+            <li><b>۳</b><div><strong>همین‌جا جواب بده</strong><p>هر پیام توی «گفت‌وگوها» میاد و زنگوله‌ی بالا خبرت می‌کنه. جوابت توی همون صفحه‌ی شاگرد دیده می‌شه.</p></div><button class="btn sm" type="button" data-act="nav" data-v="inbox">${icon("inbox", 14)}گفت‌وگوها</button></li>
           </ol>
           <p class="muted">دفعه‌ی بعد از «ورود» با نام کاربری <b dir="ltr">${T.slug}</b> و رمزت وارد شو.</p>
           <div class="row"><button class="btn pri sm" type="button" data-act="onbDone">فهمیدم، ببندش</button></div>
@@ -117,12 +117,6 @@ import { brand } from "../config.js";
             <div class="bars" role="img" aria-label="تعداد پیام‌های هر روز در هفته‌ی اخیر">
               ${bars.map((b) => h`<div><span class="num">${fa(b.n)}</span><i style="height:${Math.max(4, (b.n / max) * 100)}%"></i><small>${b.l}</small></div>`)}
             </div>
-          </section>
-          <section class="card pad">
-            <h2>پیام‌های باز، به تفکیک دسته</h2>
-            <ul class="split">
-              ${kc.map(([k, n]) => h`<li><button type="button" data-act="kind" data-k="${k}" data-go="1"><span class="tag ${k}">${kinds[k].label}</span><i><u style="width:${open.length ? (n / open.length) * 100 : 0}%" class="${k}"></u></i><b class="num">${fa(n)}</b></button></li>`)}
-            </ul>
           </section>
         </div>
 
@@ -153,7 +147,6 @@ import { brand } from "../config.js";
         <header class="head"><div><h1>گفت‌وگوها</h1><p class="muted">هر پیامی که از لینک تو فرستاده بشه این‌جاست.</p></div>
           <label class="search"><span class="sr">جست‌وجو</span>${icon("search", 16)}<input id="ib-q" type="search" placeholder="جست‌وجو در اسم و متن…" value="${st.q}" /></label></header>
         <div class="filters">
-          <div class="chips" role="group" aria-label="دسته">${kchip("all", "همه")}${Object.keys(kinds).map((k) => kchip(k, kinds[k].label))}</div>
           <div class="seg" role="group" aria-label="وضعیت">${STATUS.map(([k, l]) => h`<button type="button" data-act="status" data-s="${k}" aria-pressed="${st.status === k}">${l}</button>`)}</div>
         </div>
         ${showTopics ? h`<div class="chips topics" role="group" aria-label="مبحث"><small class="muted">مبحث:</small>${Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t, n]) => h`<button class="chip" type="button" data-act="topic" data-topic="${t}" aria-pressed="${st.topic === t}">${t}<b>${fa(n)}</b></button>`)}</div>` : ""}

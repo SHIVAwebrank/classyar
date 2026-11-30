@@ -14,7 +14,7 @@ import { brand } from "../config.js";
     const slug = new URLSearchParams(location.search).get("id");
     const T = d.teachers.find((t) => t.slug === slug);
     const $ = (id) => document.getElementById(id);
-    const st = { tab: "new", kind: "q", sent: null, saved: {}, t0: Date.now(), hot: [], mode: "on", ask: false };
+    const st = { tab: "new", kind: "other", sent: null, saved: {}, t0: Date.now(), hot: [], mode: "on", ask: false };
     const unread = () => myMsgs().filter((m) => m.ns);
     const state = (m) => (m.status !== "new" ? ["ok", "جواب داده شد"] : m.readAt ? ["seen", "دیده شد"] : ["new", "در صف"]);
     const myMsgs = () => d.msgs.filter((m) => m.tid === T.id && m.me).sort((a, b) => b.at - a.at);
@@ -55,51 +55,26 @@ import { brand } from "../config.js";
         const a = away(T);
         return h`<section class="card done" tabindex="-1" id="done"><span class="okic">${icon("check", 26)}</span><h2>رفت توی صندوق ${T.name}</h2>
           <p class="muted">فقط ${T.name} این پیام رو می‌بینه و خودش جواب می‌ده.</p>
-          <p>کد پیگیری: <b class="num">${code(st.sent.id)}</b></p>
-          <p class="muted">${a || "لازم نیست جای دیگه‌ای هم بفرستی."}</p>
-          <ol class="steps"><li class="on">${icon("check", 14)}فرستاده شد</li><li>${icon("eye", 14)}${T.name} دید</li><li>${icon("other", 14)}جواب</li></ol>
-          <p class="where">${icon("bell", 15)}<span>جواب همین‌جا توی «پیام‌های من» میاد و روی همون زبانه یه نشان قرمز می‌بینی.</span></p>
+          ${a ? h`<p class="muted">${a}</p>` : ""}
+          <p class="where">${icon("bell", 15)}<span>جواب ${T.name} همین‌جا توی «پیام‌های من» میاد. با همین گوشی و همین مرورگر برگرد تا ببینیش.</span></p>
           ${canNotify() === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}وقتی جواب اومد خبرم کن</button>` : ""}
           <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div>
           <p class="peek" ${T.srv ? "hidden" : ""}>${T.pass ? h`نسخه‌ی آزمایشی: این پیام فقط وقتی دیده می‌شه که ${T.name} روی همین مرورگر <a href="start#login">وارد پنلش</a> بشه. از یک دستگاه دیگه هنوز به دستش نمی‌رسه.` : h`این صفحه نمونه‌ست و کسی پشتش نیست، پس جوابی نمیاد. برای دیدن طرف گیرنده، از <a href="start#login">ورود</a> همین حساب نمونه رو باز کن؛ پیامت بالای «گفت‌وگوها» نشسته.`}</p></section>`;
       }
-      const c = COPY[st.kind], s = st.saved;
-      const kindsRow = h`<div class="kinds" role="radiogroup" aria-label="نوع پیام">
-          ${Object.keys(kinds).map((k) => h`<label class="kind ${k}"><input type="radio" name="kind" value="${k}" ${k === st.kind ? "checked" : ""} /><i>${icon(k, 20)}</i><b>${kinds[k].label}</b><small>${kinds[k].hint}</small></label>`)}
-        </div>`;
-      const lv = T.levels && T.levels.length ? T.levels : grades;
-      if (st.kind === "pay" && !st.ask) {
-        // راهنمای ثبت‌نام: تا وقتی شاگرد خودش نخواد، هیچ پیامی به صندوق معلم نمی‌ره.
-        const g = s.grade || lv[0];
-        return h`<div class="card compose">${kindsRow}
-          <div class="two"><label>سطح یا پایه<select id="e-grade">${lv.map((x) => h`<option ${x === g ? "selected" : ""}>${x}</option>`)}</select></label>
-            <div class="lab">نوع دوره<div class="modes" role="radiogroup" aria-label="نوع دوره">${Object.keys(CY.modes).map((k) => h`<label><input type="radio" name="mode" value="${k}" ${k === st.mode ? "checked" : ""} /><span>${CY.modes[k]}</span></label>`)}</div></div></div>
-          <div class="guide" aria-live="polite"><b>${icon("zap", 16)}راهنمای ثبت‌نام · دوره‌ی ${CY.modes[st.mode]} · ${g}</b><p>${CY.enroll(T)[st.mode]}</p></div>
-          <div class="row"><button class="btn pri" type="button" data-act="enrolled">${icon("check", 16)}جوابمو گرفتم</button><button class="btn" type="button" data-act="ask">هنوز سوال دارم یا رسید دارم</button></div>
-          <p class="safe">${icon("inbox", 14)}<span>تا این‌جا پیامی برای ${T.name} نرفته.</span></p>
-        </div>`;
-      }
+      const s = st.saved;
       return h`<form class="card compose" id="f" novalidate>
-        ${kindsRow}
-        ${st.kind === "pay" ? h`<p class="modebar"><span>دوره‌ی ${CY.modes[st.mode]}</span><button class="btn sm ghost" type="button" data-act="guide">برگشت به راهنمای ثبت‌نام</button></p>` : ""}
-        <div class="two"><label>نام و نام خانوادگی<input id="f-name" autocomplete="name" maxlength="60" value="${s.name || ""}" /><small class="muted">حساب و رمز لازم نیست؛ ${T.name} تو رو با همین اسم می‌شناسه.</small></label>
-          <label>سطح یا پایه<select id="f-grade">${lv.map((g) => h`<option ${g === s.grade ? "selected" : ""}>${g}</option>`)}</select></label></div>
-        ${st.kind === "q" && T.topics.length ? h`<label>مبحث<select id="f-topic">${T.topics.map((t) => h`<option>${t}</option>`)}<option value="">نمی‌دونم / بقیه</option></select></label>` : ""}
-        ${st.kind === "result" ? h`<div class="two"><label>کدوم آزمون؟<input id="f-exam" placeholder="مثلاً آزمون پایان دوره" /></label><label>نتیجه<input id="f-score" placeholder="مثلاً ۱۸ از ۲۰" /></label></div>` : ""}
-        <label>${c.text}<textarea id="f-text" maxlength="${CY.LIMIT.text}" placeholder="${c.ph}"></textarea></label>
+        <label>اسمت<input id="f-name" autocomplete="name" maxlength="60" value="${s.name || ""}" /><small class="muted">حساب و رمز لازم نیست؛ ${T.name} تو رو با همین اسم می‌شناسه.</small></label>
+        <label>پیامت<textarea id="f-text" maxlength="${CY.LIMIT.text}" placeholder="هر چی می‌خوای به ${T.name} بگی همین‌جا بنویس."></textarea></label>
         <div class="hp" aria-hidden="true"><label>این خانه رو خالی بذار<input id="f-web" tabindex="-1" autocomplete="off" /></label></div>
-        <div class="sg" id="sg" hidden></div>
-        <label>${c.file}<input id="f-file" type="file" accept="image/*,.pdf" /><small class="muted">عکس یا PDF تا ۵ مگابایت. فعلاً خودِ فایل فرستاده نمی‌شه؛ فقط اسمش ثبت می‌شه.</small></label>
         <p class="err" id="err" role="alert"></p>
         <button class="btn pri lg" type="submit">${icon("send", 18)}بفرست برای ${T.name}</button>
-        <p class="safe">${icon("shield", 14)}<span>این فرم با سپر ضدربات و سقف تعداد پیام محافظت می‌شه.</span></p>
       </form>`;
     }
     function vMine() {
       const list = myMsgs();
       if (!list.length) return h`<div class="card empty"><b>هنوز چیزی نفرستادی</b><span>جواب پیام‌هات همین‌جا میاد.</span></div>`;
       return h`<ul class="mine">${list.map((m) => h`<li class="card ${st.hot.includes(m.id) ? "hot" : ""}">
-        <div class="top"><span class="tag ${m.kind}">${kinds[m.kind].label}</span><span class="tag ${state(m)[0]}">${state(m)[1]}</span>${st.hot.includes(m.id) ? h`<span class="tag fresh plain">جواب تازه</span>` : ""}<small class="muted num">${code(m.id)}</small></div>
+        <div class="top"><span class="tag ${state(m)[0]}">${state(m)[1]}</span>${st.hot.includes(m.id) ? h`<span class="tag fresh plain">جواب تازه</span>` : ""}</div>
         ${m.kind === "result" ? h`<p class="sc"><b>${m.score}</b> · ${m.exam}</p>` : ""}
         <div class="thread">${m.thread.map((x, i) => (x.t || (i === 0 && m.file)) ? h`<div class="bub ${x.f === "s" ? "t" : "s"}">${x.t}${i === 0 && m.file ? h`<span class="file">${icon("clip", 13)}${m.file}</span>` : ""}<small>${x.f === "t" ? T.name + " · " : ""}${ago(x.at)}</small></div>` : "")}</div>
         ${lastT(m) ? h`<form class="follow" data-id="${m.id}"><input name="t" placeholder="ادامه‌ی همین گفت‌وگو…" aria-label="ادامه‌ی گفت‌وگو" /><button class="btn icon pri" type="submit" aria-label="بفرست">${icon("send", 16)}</button></form>` : ""}
@@ -134,7 +109,7 @@ import { brand } from "../config.js";
     function chrome() {
       const s = status(T), n = unread().length;
       badge(n);
-      const TABS = [["new", "پیام جدید"], ["mine", "پیام‌های من"], ["rooms", "کانال و گروه"], ["bank", "بانک جواب"], ["wall", "دیوار نتایج"]];
+      const TABS = [["new", "پیام جدید"], ["mine", "پیام‌های من"], ["rooms", "کانال و گروه"]];
       $("pill").className = "pill " + (s.on ? (s.live ? "live" : "") : "off");
       $("pill").innerHTML = h`<i></i>${s.label}`;
       $("tabs").innerHTML = h`${TABS.map(([k, l]) => h`<button type="button" role="tab" data-act="tab" data-t="${k}" aria-selected="${st.tab === k}">${l}${k === "mine" && n ? h`<b class="nb num" aria-label="${fa(n)} جواب تازه">${fa(n)}</b>` : ""}</button>`)}`;
@@ -170,16 +145,12 @@ import { brand } from "../config.js";
       const v = (id) => ($(id) ? $(id).value.trim() : "");
       const fail = (msg, id) => { $("err").textContent = msg; $(id).focus(); };
       if (!v("f-name")) return fail("اسمت رو بنویس.", "f-name");
-      if (st.kind === "result") {
-        if (!v("f-exam")) return fail("بنویس کدوم آزمون.", "f-exam");
-        if (!v("f-score")) return fail("نتیجه رو بنویس.", "f-score");
-      } else if (!v("f-text")) return fail("متن پیام خالیه.", "f-text");
-      const file = $("f-file").files[0];
-      st.saved = { name: v("f-name"), grade: $("f-grade").value };
+      if (!v("f-text")) return fail("متن پیام خالیه.", "f-text");
+      st.saved = { name: v("f-name") };
       d = CY.db();
-      const g = guard(d, T.id, { text: v("f-text"), file, trap: v("f-web"), t0: st.t0 });
+      const g = guard(d, T.id, { text: v("f-text"), trap: v("f-web"), t0: st.t0 });
       if (g.stop) { $("err").textContent = g.stop; return; }
-      st.sent = send(d, T.id, { spam: !!g.spam, kind: st.kind, name: v("f-name"), grade: $("f-grade").value, text: v("f-text"), topic: st.kind === "pay" ? "دوره‌ی " + CY.modes[st.mode] : v("f-topic"), exam: v("f-exam"), score: v("f-score"), file: file ? file.name : "" });
+      st.sent = send(d, T.id, { spam: !!g.spam, kind: "other", name: v("f-name"), grade: "", text: v("f-text") });
       draw(); $("done").focus();
     }
 
