@@ -122,7 +122,7 @@
       v: 3,
       session: null,
       teachers: [
-        { id: "t1", slug: "zaban", name: "استاد نمونه", subject: "زبان انگلیسی", bio, topics: [W, G, "لغت", "مکالمه", "شنیداری", "درک مطلب"], levels: ["مبتدی", "متوسط", "پیشرفته"], faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 14, created: now - 30 * D },
+        { id: "t1", slug: "zaban", name: "کلاس نمونه", subject: "زبان انگلیسی", bio, topics: [W, G, "لغت", "مکالمه", "شنیداری", "درک مطلب"], levels: ["مبتدی", "متوسط", "پیشرفته"], faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 14, created: now - 30 * D },
         { id: "t2", slug: "riazi", name: "خانم نمونه", subject: "ریاضی", bio, topics: ["حد و پیوستگی", "مشتق", "انتگرال", "احتمال"], levels: ["دهم", "یازدهم", "دوازدهم"], faq: defFaq(), quick: defQuick(), from: 9, to: 20, quiet: false, saved: 3, created: now - 12 * D },
         { id: "t3", slug: "gitar", name: "آقای نمونه", subject: "گیتار", bio, topics: ["آکورد", "ریتم", "نت‌خوانی"], levels: ["مبتدی", "متوسط", "پیشرفته"], faq: defFaq(), quick: defQuick(), from: 12, to: 21, quiet: false, saved: 1, created: now - 5 * D }
       ],
@@ -149,6 +149,8 @@
   }
   function fix(d) {
     if (!d.rooms) { d.rooms = seedRooms(d.teachers, Date.now()); d.bought = []; save(d); }
+    const old = "\u0627\u0633\u062a\u0627\u062f \u0646\u0645\u0648\u0646\u0647", nw = "\u06a9\u0644\u0627\u0633 \u0646\u0645\u0648\u0646\u0647";
+    if (d.teachers.some((t) => t.name === old)) { d.teachers.forEach((t) => { if (t.name === old) t.name = nw; }); d.rooms.forEach((r) => r.posts.forEach((p) => { if (p.name === old) p.name = nw; })); save(d); }
     return d;
   }
   function db() {
@@ -204,7 +206,7 @@
   // اگه معلم همین الان توی پنل باشه، ساعت کاری نادیده گرفته می‌شه.
   const LIVE = 5 * M;
   function status(t) {
-    if (t.quiet) return { on: false, live: false, label: "فعلاً پاسخ‌گو نیست", note: "معلم فعلاً پاسخ‌گو نیست. پیامت ثبت می‌شه و وقتی برگرده جواب می‌گیری." };
+    if (t.quiet) return { on: false, live: false, label: "فعلاً پاسخ‌گو نیست", note: t.name + " فعلاً پاسخ‌گو نیست. پیامت ثبت می‌شه و وقتی برگرده جواب می‌گیری." };
     if (t.seen && Date.now() - t.seen < LIVE) return { on: true, live: true, label: "آنلاین · الان پاسخ‌گو", note: "" };
     const hr = new Date().getHours();
     if (hr >= t.from && hr < t.to) return { on: true, live: false, label: "پاسخ‌گو · ساعت " + fa(t.from) + " تا " + fa(t.to), note: "" };

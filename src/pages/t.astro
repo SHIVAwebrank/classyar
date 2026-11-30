@@ -2,9 +2,9 @@
 import Base from "../layouts/Base.astro";
 import { brand } from "../config.js";
 ---
-<Base title={`پیام به معلم، ${brand}`} description="سوال، نتیجه یا درخواست ثبت‌نامت رو از همین صفحه برای معلم بفرست." cls="tp">
+<Base title={`پیام بده، ${brand}`} description="سوال، نتیجه یا درخواست ثبت‌نامت رو از همین صفحه بفرست؛ اسم گیرنده بالای صفحه نوشته شده." cls="tp">
   <div id="root"></div>
-  <footer class="tp-foot"><a class="logo" href="./"><i></i><span>{brand}</span></a><span>معلمی؟ <a href="start">حساب خودت رو بساز</a></span></footer>
+  <footer class="tp-foot"><a class="logo" href="./"><i></i><span>{brand}</span></a><span>می‌خوای پیام بگیری؟ <a href="start">حساب خودت رو بساز</a></span></footer>
 
   <script is:inline src="store.js"></script>
   <script is:inline>
@@ -15,7 +15,7 @@ import { brand } from "../config.js";
     const $ = (id) => document.getElementById(id);
     const st = { tab: "new", kind: "q", sent: null, saved: {}, t0: Date.now(), hot: [], mode: "on", ask: false };
     const unread = () => myMsgs().filter((m) => m.ns);
-    const state = (m) => (m.status !== "new" ? ["ok", "جواب داده شد"] : m.readAt ? ["seen", "معلم دید"] : ["new", "در صف"]);
+    const state = (m) => (m.status !== "new" ? ["ok", "جواب داده شد"] : m.readAt ? ["seen", "دیده شد"] : ["new", "در صف"]);
     const myMsgs = () => d.msgs.filter((m) => m.tid === T.id && m.me).sort((a, b) => b.at - a.at);
     const bank = () => d.msgs.filter((m) => m.tid === T.id && m.pub && lastT(m));
     const wallList = () => d.msgs.filter((m) => m.tid === T.id && m.wall);
@@ -28,8 +28,8 @@ import { brand } from "../config.js";
     };
 
     function directory() {
-      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>به کدوم معلم پیام می‌دی؟</h1>${slug ? h`<p class="awaybar">${icon("clock", 16)}لینک «${slug}» روی این دستگاه پیدا نشد. توی نسخه‌ی آزمایشی، حساب هر معلم فقط روی دستگاهی هست که ساخته شده.</p>` : ""}<p class="muted">معمولاً معلمت لینک خودش رو بهت می‌ده و مستقیم وارد صفحه‌اش می‌شی. این‌جا می‌تونی با یک معلم نمونه امتحان کنی.</p>
-        <ul class="dir">${d.teachers.map((t) => h`<li><a href="t?id=${t.slug}">${avatar(t.name, 44)}<span><b>${t.name}</b><small>${t.subject}</small></span>${icon("back")}</a></li>`)}</ul></section></main>`;
+      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>به کی پیام می‌دی؟</h1>${slug ? h`<p class="awaybar">${icon("clock", 16)}لینک «${slug}» روی این دستگاه پیدا نشد. توی نسخه‌ی آزمایشی، هر حساب فقط روی دستگاهی هست که ساخته شده.</p>` : ""}<p class="muted">معمولاً گیرنده لینک خودش رو بهت می‌ده و مستقیم وارد صفحه‌اش می‌شی. صفحه‌هایی که روی این دستگاه هستن این‌هان؛ اون‌هایی که «نمونه» خوردن ساختگی‌ان.</p>
+        <ul class="dir">${d.teachers.map((t) => h`<li><a href="t?id=${t.slug}">${avatar(t.name, 44)}<span><b>${t.name}</b><small>${t.subject}${t.pass ? "" : " · نمونه"}</small></span>${icon("back")}</a></li>`)}</ul></section></main>`;
     }
 
     function suggest() {
@@ -38,7 +38,7 @@ import { brand } from "../config.js";
       const text = $("f-text").value, topic = st.kind === "q" && $("f-topic") ? $("f-topic").value : "";
       const w = words(text);
       const pool = [
-        ...bank().map((m) => ({ q: first(m), a: lastT(m).t, topic: m.topic, src: "جواب معلم به یک سوال مشابه" })),
+        ...bank().map((m) => ({ q: first(m), a: lastT(m).t, topic: m.topic, src: "جواب به یک سوال مشابه" })),
         ...T.faq.map((f) => ({ q: f.q, a: f.a, topic: "", src: "پرسش پرتکرار" }))
       ];
       let hits = pool.map((p) => ({ p, s: w.filter((x) => (p.q + " " + p.a).includes(x)).length + (topic && p.topic === topic ? 1 : 0) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.p);
@@ -52,14 +52,15 @@ import { brand } from "../config.js";
     function vNew() {
       if (st.sent) {
         const a = away(T);
-        return h`<section class="card done" tabindex="-1" id="done"><span class="okic">${icon("check", 26)}</span><h2>رسید دست ${T.name}</h2>
+        return h`<section class="card done" tabindex="-1" id="done"><span class="okic">${icon("check", 26)}</span><h2>رفت توی صندوق ${T.name}</h2>
+          <p class="muted">فقط ${T.name} این پیام رو می‌بینه و خودش جواب می‌ده.</p>
           <p>کد پیگیری: <b class="num">${code(st.sent.id)}</b></p>
           <p class="muted">${a || "لازم نیست جای دیگه‌ای هم بفرستی."}</p>
-          <ol class="steps"><li class="on">${icon("check", 14)}فرستاده شد</li><li>${icon("eye", 14)}معلم دید</li><li>${icon("other", 14)}جواب</li></ol>
+          <ol class="steps"><li class="on">${icon("check", 14)}فرستاده شد</li><li>${icon("eye", 14)}${T.name} دید</li><li>${icon("other", 14)}جواب</li></ol>
           <p class="where">${icon("bell", 15)}<span>جواب همین‌جا توی «پیام‌های من» میاد و روی همون زبانه یه نشان قرمز می‌بینی.</span></p>
           ${canNotify() === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}وقتی جواب اومد خبرم کن</button>` : ""}
           <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div>
-          <p class="peek">نسخه‌ی آزمایشی: برای دیدن سمت معلم، <a href="start#login">وارد پنل معلم شو</a>. همین پیام بالای «گفت‌وگوها» نشسته.</p></section>`;
+          <p class="peek">${T.pass ? h`نسخه‌ی آزمایشی: این پیام فقط وقتی دیده می‌شه که ${T.name} روی همین مرورگر <a href="start#login">وارد پنلش</a> بشه. از یک دستگاه دیگه هنوز به دستش نمی‌رسه.` : h`این صفحه نمونه‌ست و کسی پشتش نیست، پس جوابی نمیاد. برای دیدن طرف گیرنده، از <a href="start#login">ورود</a> همین حساب نمونه رو باز کن؛ پیامت بالای «گفت‌وگوها» نشسته.`}</p></section>`;
       }
       const c = COPY[st.kind], s = st.saved;
       const kindsRow = h`<div class="kinds" role="radiogroup" aria-label="نوع پیام">
@@ -74,13 +75,13 @@ import { brand } from "../config.js";
             <div class="lab">نوع دوره<div class="modes" role="radiogroup" aria-label="نوع دوره">${Object.keys(CY.modes).map((k) => h`<label><input type="radio" name="mode" value="${k}" ${k === st.mode ? "checked" : ""} /><span>${CY.modes[k]}</span></label>`)}</div></div></div>
           <div class="guide" aria-live="polite"><b>${icon("zap", 16)}راهنمای ثبت‌نام · دوره‌ی ${CY.modes[st.mode]} · ${g}</b><p>${CY.enroll(T)[st.mode]}</p></div>
           <div class="row"><button class="btn pri" type="button" data-act="enrolled">${icon("check", 16)}جوابمو گرفتم</button><button class="btn" type="button" data-act="ask">هنوز سوال دارم یا رسید دارم</button></div>
-          <p class="safe">${icon("inbox", 14)}<span>تا این‌جا پیامی برای معلم نرفته.</span></p>
+          <p class="safe">${icon("inbox", 14)}<span>تا این‌جا پیامی برای ${T.name} نرفته.</span></p>
         </div>`;
       }
       return h`<form class="card compose" id="f" novalidate>
         ${kindsRow}
         ${st.kind === "pay" ? h`<p class="modebar"><span>دوره‌ی ${CY.modes[st.mode]}</span><button class="btn sm ghost" type="button" data-act="guide">برگشت به راهنمای ثبت‌نام</button></p>` : ""}
-        <div class="two"><label>نام و نام خانوادگی<input id="f-name" autocomplete="name" maxlength="60" value="${s.name || ""}" /></label>
+        <div class="two"><label>نام و نام خانوادگی<input id="f-name" autocomplete="name" maxlength="60" value="${s.name || ""}" /><small class="muted">حساب و رمز لازم نیست؛ ${T.name} تو رو با همین اسم می‌شناسه.</small></label>
           <label>سطح یا پایه<select id="f-grade">${lv.map((g) => h`<option ${g === s.grade ? "selected" : ""}>${g}</option>`)}</select></label></div>
         ${st.kind === "q" && T.topics.length ? h`<label>مبحث<select id="f-topic">${T.topics.map((t) => h`<option>${t}</option>`)}<option value="">نمی‌دونم / بقیه</option></select></label>` : ""}
         ${st.kind === "result" ? h`<div class="two"><label>کدوم آزمون؟<input id="f-exam" placeholder="مثلاً آزمون پایان دوره" /></label><label>نتیجه<input id="f-score" placeholder="مثلاً ۱۸ از ۲۰" /></label></div>` : ""}
@@ -117,13 +118,13 @@ import { brand } from "../config.js";
 
     // کانال (فقط معلم می‌نویسه) و گروه (همه می‌نویسن)
     const fileV = (p) => { const got = !p.price || d.bought.includes(p.id); return h`<span class="fcard"><span class="file">${icon("clip", 13)}${p.file}</span><b>${p.price ? CY.toman(p.price) : "رایگان"}</b><button class="btn sm ${got ? "" : "pri"}" type="button" data-act="${got ? "getfile" : "buy"}" data-id="${p.id}">${got ? "دریافت فایل" : "خرید"}</button></span>`; };
-    const postV = (p) => { const own = p.by === "s" && p.me; return h`<div class="bub ${own ? "t" : "s"}">${own ? "" : h`<b class="who ${p.by === "t" ? "tch" : ""}">${p.name}${p.by === "t" ? " · معلم" : ""}</b>`}${p.text}${p.file ? fileV(p) : ""}<small>${ago(p.at)}</small></div>`; };
+    const postV = (p) => { const own = p.by === "s" && p.me; return h`<div class="bub ${own ? "t" : "s"}">${own ? "" : h`<b class="who ${p.by === "t" ? "tch" : ""}">${p.name}${p.by === "t" ? " · صاحب صفحه" : ""}</b>`}${p.text}${p.file ? fileV(p) : ""}<small>${ago(p.at)}</small></div>`; };
     function vRooms() {
       const rooms = d.rooms.filter((r) => r.tid === T.id);
       if (!rooms.length) return h`<div class="card empty"><b>هنوز کانال یا گروهی ساخته نشده</b></div>`;
       const r = rooms.find((x) => x.id === st.room) || rooms[0]; st.room = r.id;
       return h`<div class="chips rooms">${rooms.map((x) => h`<button class="chip" type="button" data-act="room" data-id="${x.id}" aria-pressed="${x.id === r.id}">${icon(x.type === "channel" ? "mega" : "users", 14)}${x.name}</button>`)}</div>
-        <section class="card room"><p class="rinfo">${r.type === "channel" ? "کانال: فقط معلم می‌نویسه. اطلاعیه‌ها و فایل‌ها این‌جاست." : "گروه: همه‌ی شاگردها و معلم با هم حرف می‌زنن."}</p>
+        <section class="card room"><p class="rinfo">${r.type === "channel" ? "کانال: فقط " + T.name + " می‌نویسه. اطلاعیه‌ها و فایل‌ها این‌جاست." : "گروه: همه‌ی اعضا و " + T.name + " با هم حرف می‌زنن."}</p>
           <div class="thread feed">${r.posts.length ? r.posts.map(postV) : h`<p class="muted">هنوز چیزی این‌جا نیست.</p>`}</div>
           ${r.type === "group" ? h`<form class="gform" id="gf"><input id="g-name" placeholder="اسمت" aria-label="اسمت" maxlength="40" value="${st.saved.name || ""}" /><div class="follow"><input id="g-text" placeholder="پیامت به گروه…" aria-label="پیام به گروه" maxlength="500" /><button class="btn icon pri" type="submit" aria-label="بفرست">${icon("send", 16)}</button></div></form>` : ""}
         </section>`;
@@ -156,6 +157,7 @@ import { brand } from "../config.js";
         <main class="tp-main">
           <div class="tabs" role="tablist" id="tabs"></div>
           <p class="newbar" id="newbar" role="status" hidden></p>
+          ${st.tab === "new" && !st.sent ? h`<p class="tobar">${icon("user", 16)}<span>گیرنده: <b>${T.name}</b>. پیامت فقط به صندوق ${T.name} می‌ره و خودش جواب می‌ده.${T.pass ? "" : " این صفحه نمونه‌ست و کسی پشتش نیست."}</span></p>` : ""}
           ${a && st.tab === "new" && !st.sent ? h`<p class="awaybar">${icon("clock", 16)}${a}</p>` : ""}
           ${V[st.tab]()}
         </main>`;
@@ -281,6 +283,8 @@ import { brand } from "../config.js";
     .tabs button[aria-selected=true]{background:var(--ink);color:#fff}
     .awaybar{display:flex;gap:8px;align-items:flex-start;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:.88rem;font-weight:500}
     .awaybar .ic{margin-top:4px}
+    .tobar{display:flex;gap:8px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-inline-start:3px solid var(--pri);border-radius:12px;padding:10px 14px;font-size:.88rem}
+    .tobar .ic{margin-top:4px;color:var(--pri2);flex:none}
     .compose,.pad{padding:20px;display:grid;gap:14px}
     .pad h1{font-size:1.3rem}.pad h2{font-size:1rem}
     .kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

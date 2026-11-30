@@ -2,36 +2,36 @@
 import Base from "../layouts/Base.astro";
 import { brand } from "../config.js";
 ---
-<Base title={`ورود و ثبت‌نام معلم، ${brand}`} description="حساب معلم بساز یا با نام کاربری و رمز وارد پنل پیام‌هات شو." cls="auth">
+<Base title={`ورود و ثبت‌نام، ${brand}`} description="حساب بساز یا با نام کاربری و رمز وارد پنل پیام‌هات شو." cls="auth">
   <main class="auth-grid">
     <section class="auth-side">
       <a class="logo" href="./"><i></i><span>{brand}</span></a>
       <div>
-        <h1>پیام‌رسان کلاس، سمت معلم</h1>
-        <p>حساب معلم بساز تا پنل و لینک اختصاصی خودت رو بگیری. شاگردها با همون لینک بهت پیام می‌دن و تو این‌جا جواب می‌دی.</p>
+        <h1>صفحه‌ی خودت رو بساز</h1>
+        <p>حساب بساز تا پنل و لینک اختصاصی خودت رو بگیری. هر کس اون لینک رو باز کنه فقط به خودِ تو پیام می‌ده و تو این‌جا جواب می‌دی.</p>
       </div>
       <ol class="how">
         <li><b>۱</b><span>با نام کاربری و رمز حساب می‌سازی.</span></li>
-        <li><b>۲</b><span>لینک اختصاصی‌ت رو به شاگردها می‌دی.</span></li>
+        <li><b>۲</b><span>لینک اختصاصی‌ت رو به هر کی خواستی می‌دی.</span></li>
         <li><b>۳</b><span>پیام‌ها دسته‌بندی‌شده توی پنلت میان و همون‌جا جواب می‌دی.</span></li>
       </ol>
-      <p class="stu">شاگردی؟ حساب لازم نداری. لینکی که معلمت داده رو باز کن، یا <a href="t">فهرست معلم‌ها</a> رو ببین.</p>
+      <p class="stu">فقط می‌خوای پیام بدی؟ حساب لازم نداری. لینکی که بهت دادن رو باز کن، یا <a href="t">فهرست صفحه‌ها</a> رو ببین.</p>
     </section>
 
     <section class="auth-main">
       <div class="auth-box">
         <div class="seg" role="tablist">
-          <button type="button" role="tab" id="tab-up" aria-selected="true">ثبت‌نام معلم</button>
-          <button type="button" role="tab" id="tab-in" aria-selected="false">ورود معلم</button>
+          <button type="button" role="tab" id="tab-up" aria-selected="true">ثبت‌نام</button>
+          <button type="button" role="tab" id="tab-in" aria-selected="false">ورود</button>
         </div>
 
         <form id="up" novalidate>
-          <h2>حساب معلم بساز</h2>
-          <label>نام نمایشی<input id="u-name" placeholder="مثلاً استاد رضایی" autocomplete="name" /></label>
+          <h2>حساب بساز</h2>
+          <label>نام نمایشی<input id="u-name" placeholder="مثلاً کلاس زبان رضایی" autocomplete="name" /></label>
           <label>درس<input id="u-subject" placeholder="مثلاً زبان، ریاضی یا گیتار" /></label>
           <label>نام کاربری
             <input id="u-slug" dir="ltr" placeholder="rezaei" autocomplete="username" spellcheck="false" />
-            <small class="muted">حروف انگلیسی کوچک، عدد و خط تیره؛ ۳ تا ۲۰ حرف. لینک شاگردهات هم با همین ساخته می‌شه:</small>
+            <small class="muted">حروف انگلیسی کوچک، عدد و خط تیره؛ ۳ تا ۲۰ حرف. لینک صفحه‌ت هم با همین ساخته می‌شه:</small>
             <small class="linkprev" dir="ltr"><span id="host"></span><b id="slugprev">rezaei</b></small>
           </label>
           <label>رمز عبور<input id="u-pass" type="password" autocomplete="new-password" placeholder="حداقل ۶ حرف" /></label>
@@ -42,7 +42,7 @@ import { brand } from "../config.js";
 
         <div id="in" hidden>
           <form id="lin" novalidate>
-            <h2>ورود به پنل معلم</h2>
+            <h2>ورود به پنل</h2>
             <label>نام کاربری<input id="l-user" dir="ltr" autocomplete="username" spellcheck="false" /></label>
             <label>رمز عبور<input id="l-pass" type="password" autocomplete="current-password" /></label>
             <p class="err" id="l-err" role="alert"></p>
@@ -85,7 +85,7 @@ import { brand } from "../config.js";
       if (!u) return fail("نام کاربری رو بنویس.", "l-user");
       d = CY.db();
       const t = d.teachers.find((x) => x.slug === u);
-      if (!t) return fail("حسابی با این نام کاربری روی این دستگاه نیست. اگه تازه‌واردی، از «ثبت‌نام معلم» حساب بساز.", "l-user");
+      if (!t) return fail("حسابی با این نام کاربری روی این دستگاه نیست. اگه تازه‌واردی، از «ثبت‌نام» حساب بساز.", "l-user");
       if (!t.pass) return enter(t.id);
       if (!$("l-pass").value) return fail("رمز عبور رو بنویس.", "l-pass");
       if ((await CY.hash($("l-pass").value, t.salt)) !== t.pass) return fail("رمز عبور درست نیست.", "l-pass");

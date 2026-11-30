@@ -2,7 +2,7 @@
 import Base from "../layouts/Base.astro";
 import { brand } from "../config.js";
 ---
-<Base title={`پنل معلم، ${brand}`} description="پنل معلم: گفت‌وگوها، شاگردها، دیوار نتایج و پاسخ‌های آماده." cls="panel">
+<Base title={`پنل، ${brand}`} description="پنل: گفت‌وگوها، شاگردها، دیوار نتایج و پاسخ‌های آماده." cls="panel">
   <div class="shell">
     <aside class="side" id="side"></aside>
     <div class="main"><div class="topbar" id="top"></div><main class="view" id="main"></main></div>
@@ -92,7 +92,7 @@ import { brand } from "../config.js";
             <li><b>۲</b><div><strong>به شاگردهات بده</strong><p>شاگرد حساب نمی‌خواد. لینک رو باز می‌کنه، نوع پیامش رو انتخاب می‌کنه و می‌فرسته. برای امتحان، خودت یک پیام بفرست.</p></div><a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("send", 14)}یک پیام آزمایشی بفرست</a></li>
             <li><b>۳</b><div><strong>همین‌جا جواب بده</strong><p>هر پیام با برچسبش توی «گفت‌وگوها» میاد و زنگوله‌ی بالا خبرت می‌کنه. جوابت توی همون صفحه‌ی شاگرد دیده می‌شه.</p></div><button class="btn sm" type="button" data-act="nav" data-v="inbox">${icon("inbox", 14)}گفت‌وگوها</button></li>
           </ol>
-          <p class="muted">دفعه‌ی بعد از «ورود معلم» با نام کاربری <b dir="ltr">${T.slug}</b> و رمزت وارد شو.</p>
+          <p class="muted">دفعه‌ی بعد از «ورود» با نام کاربری <b dir="ltr">${T.slug}</b> و رمزت وارد شو.</p>
           <div class="row"><button class="btn pri sm" type="button" data-act="onbDone">فهمیدم، ببندش</button></div>
         </section>` : ""}
 
