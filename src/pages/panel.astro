@@ -261,6 +261,10 @@ import { brand } from "../config.js";
           <label>مبحث‌ها <small class="muted">با ویرگول جدا کن. سوال‌ها بر اساس همین‌ها دسته می‌شن.</small><textarea name="topics">${T.topics.join("، ")}</textarea></label>
           <label>سطح‌ها یا پایه‌ها <small class="muted">با ویرگول جدا کن. شاگرد موقع فرستادن یکی رو انتخاب می‌کنه.</small><input name="levels" value="${(T.levels || []).join("، ")}" /></label>
           <label>لینک اختصاصی<input value="${location.host + location.pathname.replace(/[^/]*$/, "")}t?id=${T.slug}" dir="ltr" readonly /></label>
+          <h2>راهنمای ثبت‌نام</h2>
+          <p class="muted">شاگرد وقتی «ثبت‌نام و پرداخت» رو می‌زنه، نوع دوره رو انتخاب می‌کنه و همین متن رو می‌بینه. فقط اگه سوالش حل نشد پیام می‌فرسته.</p>
+          <label>دوره‌ی آنلاین<textarea name="enOn" rows="5">${CY.enroll(T).on}</textarea></label>
+          <label>دوره‌ی آفلاین<textarea name="enOff" rows="5">${CY.enroll(T).off}</textarea></label>
           <h2>ساعت پاسخ‌گویی</h2>
           <div class="two"><label>از ساعت<select name="from">${hrs(T.from)}</select></label><label>تا ساعت<select name="to">${hrs(T.to)}</select></label></div>
           <label class="check"><input type="checkbox" name="quiet" ${T.quiet ? "checked" : ""} /><span>فعلاً پاسخ‌گو نیستم (به شاگردها گفته می‌شه کِی جواب می‌گیرن)</span></label>
@@ -346,6 +350,7 @@ import { brand } from "../config.js";
         T.name = f.name.value.trim() || T.name; T.subject = f.subject.value.trim() || T.subject; T.bio = f.bio.value.trim();
         T.topics = f.topics.value.split(/[،,\n]+/).map((x) => x.trim()).filter(Boolean);
         T.levels = f.levels.value.split(/[،,\n]+/).map((x) => x.trim()).filter(Boolean);
+        T.enroll = { on: f.enOn.value.trim() || CY.enroll({}).on, off: f.enOff.value.trim() || CY.enroll({}).off };
         T.from = +f.from.value; T.to = Math.max(+f.to.value, T.from + 1); T.quiet = f.quiet.checked;
         persist(); draw(); toast("ذخیره شد.");
       }

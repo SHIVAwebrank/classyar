@@ -49,7 +49,7 @@
   const kinds = {
     q: { label: "سوال درسی", hint: "یه سوال از درس یا تمرین" },
     result: { label: "کارنامه و نتیجه", hint: "نمره، مدرک یا پیشرفتت" },
-    pay: { label: "ثبت‌نام و پرداخت", hint: "شهریه، قسط، رسید" },
+    pay: { label: "ثبت‌نام و پرداخت", hint: "راهنمای ثبت‌نام، شهریه، رسید" },
     other: { label: "بقیه", hint: "هر چیز دیگه" }
   };
   const grades = ["مبتدی", "متوسط", "پیشرفته"];
@@ -60,6 +60,13 @@
     { q: "ثبت‌نام تا کی بازه؟", a: "تا شروع جلسه‌ی سوم هر دوره می‌تونی ثبت‌نام کنی. جلسه‌های قبلی ضبط‌شده در اختیارت قرار می‌گیره." },
     { q: "کلاس آنلاینه یا حضوری؟", a: "هر دو. لینک کلاس آنلاین قبل از هر جلسه فرستاده می‌شه." }
   ];
+  // راهنمای ثبت‌نام: شاگرد نوع دوره رو انتخاب می‌کنه و همون لحظه این متن رو می‌بینه.
+  const modes = { on: "آنلاین", off: "آفلاین" };
+  const defEnroll = () => ({
+    on: "کلاس‌ها زنده برگزار می‌شن و ضبط هر جلسه هم برات می‌مونه.\n۱. از صفحه‌ی ثبت‌نام، دوره‌ی آنلاینِ سطح خودت رو انتخاب کن.\n۲. شهریه رو نقدی یا قسطی پرداخت کن.\n۳. رسید رو از همین صفحه بفرست تا دسترسی‌ت باز بشه.",
+    off: "جلسه‌های ضبط‌شده رو هر وقت خواستی می‌بینی و می‌تونی با سرعت دلخواه پخششون کنی.\n۱. از صفحه‌ی ثبت‌نام، دوره‌ی آفلاینِ سطح خودت رو انتخاب کن.\n۲. شهریه رو نقدی یا قسطی پرداخت کن.\n۳. رسید رو از همین صفحه بفرست تا دسترسی‌ت باز بشه."
+  });
+  const enroll = (t) => Object.assign(defEnroll(), t.enroll || {});
   const defQuick = () => [
     "این رو اول جلسه‌ی بعد با هم حل می‌کنیم.",
     "جوابش توی جزوه‌ی همین مبحث هست؛ بخش تمرین‌های حل‌شده رو ببین.",
@@ -217,5 +224,5 @@
     clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, 2600);
   }
 
-  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, db, save, reset, signup, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
+  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
 })();

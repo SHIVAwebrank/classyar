@@ -13,7 +13,7 @@ import { brand } from "../config.js";
     const slug = new URLSearchParams(location.search).get("id");
     const T = d.teachers.find((t) => t.slug === slug);
     const $ = (id) => document.getElementById(id);
-    const st = { tab: "new", kind: "q", sent: null, saved: {}, t0: Date.now(), hot: [] };
+    const st = { tab: "new", kind: "q", sent: null, saved: {}, t0: Date.now(), hot: [], mode: "on", ask: false };
     const unread = () => myMsgs().filter((m) => m.ns);
     const state = (m) => (m.status !== "new" ? ["ok", "جواب داده شد"] : m.readAt ? ["seen", "معلم دید"] : ["new", "در صف"]);
     const myMsgs = () => d.msgs.filter((m) => m.tid === T.id && m.me).sort((a, b) => b.at - a.at);
@@ -61,12 +61,26 @@ import { brand } from "../config.js";
           <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div></section>`;
       }
       const c = COPY[st.kind], s = st.saved;
-      return h`<form class="card compose" id="f" novalidate>
-        <div class="kinds" role="radiogroup" aria-label="نوع پیام">
+      const kindsRow = h`<div class="kinds" role="radiogroup" aria-label="نوع پیام">
           ${Object.keys(kinds).map((k) => h`<label class="kind ${k}"><input type="radio" name="kind" value="${k}" ${k === st.kind ? "checked" : ""} /><i>${icon(k, 20)}</i><b>${kinds[k].label}</b><small>${kinds[k].hint}</small></label>`)}
-        </div>
+        </div>`;
+      const lv = T.levels && T.levels.length ? T.levels : grades;
+      if (st.kind === "pay" && !st.ask) {
+        // راهنمای ثبت‌نام: تا وقتی شاگرد خودش نخواد، هیچ پیامی به صندوق معلم نمی‌ره.
+        const g = s.grade || lv[0];
+        return h`<div class="card compose">${kindsRow}
+          <div class="two"><label>سطح یا پایه<select id="e-grade">${lv.map((x) => h`<option ${x === g ? "selected" : ""}>${x}</option>`)}</select></label>
+            <div class="lab">نوع دوره<div class="modes" role="radiogroup" aria-label="نوع دوره">${Object.keys(CY.modes).map((k) => h`<label><input type="radio" name="mode" value="${k}" ${k === st.mode ? "checked" : ""} /><span>${CY.modes[k]}</span></label>`)}</div></div></div>
+          <div class="guide" aria-live="polite"><b>${icon("zap", 16)}راهنمای ثبت‌نام · دوره‌ی ${CY.modes[st.mode]} · ${g}</b><p>${CY.enroll(T)[st.mode]}</p></div>
+          <div class="row"><button class="btn pri" type="button" data-act="enrolled">${icon("check", 16)}جوابمو گرفتم</button><button class="btn" type="button" data-act="ask">هنوز سوال دارم یا رسید دارم</button></div>
+          <p class="safe">${icon("inbox", 14)}<span>تا این‌جا پیامی برای معلم نرفته.</span></p>
+        </div>`;
+      }
+      return h`<form class="card compose" id="f" novalidate>
+        ${kindsRow}
+        ${st.kind === "pay" ? h`<p class="modebar"><span>دوره‌ی ${CY.modes[st.mode]}</span><button class="btn sm ghost" type="button" data-act="guide">برگشت به راهنمای ثبت‌نام</button></p>` : ""}
         <div class="two"><label>نام و نام خانوادگی<input id="f-name" autocomplete="name" maxlength="60" value="${s.name || ""}" /></label>
-          <label>سطح یا پایه<select id="f-grade">${(T.levels && T.levels.length ? T.levels : grades).map((g) => h`<option ${g === s.grade ? "selected" : ""}>${g}</option>`)}</select></label></div>
+          <label>سطح یا پایه<select id="f-grade">${lv.map((g) => h`<option ${g === s.grade ? "selected" : ""}>${g}</option>`)}</select></label></div>
         ${st.kind === "q" && T.topics.length ? h`<label>مبحث<select id="f-topic">${T.topics.map((t) => h`<option>${t}</option>`)}<option value="">نمی‌دونم / بقیه</option></select></label>` : ""}
         ${st.kind === "result" ? h`<div class="two"><label>کدوم آزمون؟<input id="f-exam" placeholder="مثلاً آزمون پایان دوره" /></label><label>نتیجه<input id="f-score" placeholder="مثلاً ۱۸ از ۲۰" /></label></div>` : ""}
         <label>${c.text}<textarea id="f-text" maxlength="${CY.LIMIT.text}" placeholder="${c.ph}"></textarea></label>
@@ -147,7 +161,7 @@ import { brand } from "../config.js";
       d = CY.db();
       const g = guard(d, T.id, { text: v("f-text"), file, trap: v("f-web"), t0: st.t0 });
       if (g.stop) { $("err").textContent = g.stop; return; }
-      st.sent = send(d, T.id, { spam: !!g.spam, kind: st.kind, name: v("f-name"), grade: $("f-grade").value, text: v("f-text"), topic: v("f-topic"), exam: v("f-exam"), score: v("f-score"), file: file ? file.name : "" });
+      st.sent = send(d, T.id, { spam: !!g.spam, kind: st.kind, name: v("f-name"), grade: $("f-grade").value, text: v("f-text"), topic: st.kind === "pay" ? "دوره‌ی " + CY.modes[st.mode] : v("f-topic"), exam: v("f-exam"), score: v("f-score"), file: file ? file.name : "" });
       draw(); $("done").focus();
     }
 
@@ -159,12 +173,16 @@ import { brand } from "../config.js";
         const b = e.target.closest("[data-act]"); if (!b) return;
         const a = b.dataset.act;
         if (a === "tab") { st.tab = b.dataset.t; st.sent = null; draw(); }
-        else if (a === "again") { st.sent = null; st.t0 = Date.now(); draw(); }
+        else if (a === "again") { st.sent = null; st.ask = false; st.t0 = Date.now(); draw(); }
+        else if (a === "ask" || a === "guide") { st.ask = a === "ask"; draw(); if (st.ask) $("f-name").focus(); }
+        else if (a === "enrolled") { d = CY.db(); d.teachers.find((x) => x.id === T.id).saved++; CY.save(d); toast("عالیه! اگه سوالی موند، «هنوز سوال دارم» رو بزن."); }
         else if (a === "notif") askNotify(() => { draw(); if (canNotify() === "granted") toast("باشه، وقتی جواب اومد خبرت می‌کنم."); });
         else if (a === "solved") { d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); t.saved++; CY.save(d); toast("عالیه! اگه باز هم سوالی بود همین‌جا بپرس."); $("f-text").value = ""; suggest(); }
       });
       document.addEventListener("change", (e) => {
-        if (e.target.name === "kind") { st.saved = { name: $("f-name").value, grade: $("f-grade").value }; st.kind = e.target.value; draw(); document.querySelector('input[name=kind]:checked').focus(); }
+        if (e.target.name === "mode") { st.mode = e.target.value; draw(); document.querySelector("input[name=mode]:checked").focus(); }
+        else if (e.target.id === "e-grade") { st.saved.grade = e.target.value; draw(); $("e-grade").focus(); }
+        else if (e.target.name === "kind") { st.saved = { name: $("f-name") ? $("f-name").value : st.saved.name, grade: ($("f-grade") || $("e-grade")).value }; st.kind = e.target.value; st.ask = false; draw(); document.querySelector('input[name=kind]:checked').focus(); }
         else if (e.target.id === "f-topic") suggest();
       });
       let tm;
@@ -188,7 +206,7 @@ import { brand } from "../config.js";
         if (got.length) { const txt = T.name + " جواب داد."; toast(txt); ping(txt, lastT(got[0]).t); }
         // فرمِ در حال نوشتن دست نمی‌خوره؛ فقط وضعیت و نشان‌ها تازه می‌شن.
         const typing = st.tab === "mine" && document.activeElement && document.activeElement.name === "t" && document.activeElement.value;
-        if ((st.tab === "new" && !st.sent) || st.tab === "bank" || typing) chrome(); else draw();
+        if ((st.tab === "new" && !st.sent && !(st.kind === "pay" && !st.ask)) || st.tab === "bank" || typing) chrome(); else draw();
       });
       setInterval(chrome, 3e4);
       draw();
@@ -215,6 +233,16 @@ import { brand } from "../config.js";
     .tag.seen{background:var(--blue-soft);color:var(--blue)}
     .tag.fresh{background:#e5484d;color:#fff}
     .mine li.hot{border-color:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+    .modes{display:flex;background:var(--line2);border-radius:10px;padding:3px}
+    .modes label{flex:1;position:relative;display:block;cursor:pointer}
+    .modes input{position:absolute;opacity:0}
+    .modes span{display:block;text-align:center;padding:6px 10px;border-radius:8px;font-weight:600;font-size:.9rem;color:var(--muted)}
+    .modes input:checked+span{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+    .modes input:focus-visible+span{outline:2px solid var(--pri);outline-offset:1px}
+    .guide{background:var(--pri-soft);border-radius:14px;padding:14px 16px;display:grid;gap:6px}
+    .guide b{display:flex;gap:6px;align-items:center;color:var(--pri2);font-size:.9rem}
+    .guide p{white-space:pre-line;color:var(--ink);font-size:.94rem;line-height:1.9}
+    .modebar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:6px 14px;font-size:.88rem;font-weight:600}
     .hp{position:absolute;inset-inline-start:-9999px;width:1px;height:1px;overflow:hidden}
     .safe{display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:.78rem}
     .steps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
