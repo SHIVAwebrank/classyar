@@ -44,6 +44,7 @@
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    mega: '<path d="M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1zM18 9a4 4 0 0 1 0 6"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>'
   };
   const icon = (n, size) => raw('<svg class="ic" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || "") + "</svg>");
@@ -129,15 +130,45 @@
     };
   }
 
+  // کانال و گروه: هر معلم از اول یک کانال و یک گروه داره.
+  function seedRooms(teachers, now) {
+    const rooms = []; let pid = 5000 + Math.floor(now % 1e6);
+    teachers.forEach((t) => {
+      const demo = /^t[123]$/.test(t.id);
+      const p = (by, name, text, back, x) => Object.assign({ id: ++pid, by, name, text, at: now - back, file: "", price: 0 }, x || {});
+      rooms.push({ id: t.id + "-c", tid: t.id, type: "channel", name: "اطلاعیه‌های کلاس", seenT: now, posts: demo ? [
+        p("t", t.name, "سلام به همه. برنامه‌ی هر هفته و فایل‌ها رو همین‌جا می‌ذارم.", 2 * D),
+        p("t", t.name, "جزوه‌ی کامل این ماه آماده شد.", 5 * H, { file: "jozve.pdf", price: 120000 }),
+        p("t", t.name, "تمرین‌های حل‌شده‌ی جلسه‌ی قبل.", 2 * H, { file: "tamrin.pdf" })] : [] });
+      rooms.push({ id: t.id + "-g", tid: t.id, type: "group", name: "گروه کلاس", seenT: now, posts: demo ? [
+        p("s", "سارا احمدی", "بچه‌ها کسی تمرین این هفته رو حل کرده؟", 3 * H),
+        p("s", "علی اکبری", "من تا نصفه رفتم، سوال آخرش سخته.", 170 * M),
+        p("t", t.name, "سوال آخر رو اول جلسه‌ی بعد با هم حل می‌کنیم.", 2 * H)] : [] });
+    });
+    return rooms;
+  }
+  function fix(d) {
+    if (!d.rooms) { d.rooms = seedRooms(d.teachers, Date.now()); d.bought = []; save(d); }
+    return d;
+  }
   function db() {
     try {
       const r = localStorage.getItem(KEY);
-      if (r) { const d = JSON.parse(r); if (d && d.v === 3) return d; }
+      if (r) { const d = JSON.parse(r); if (d && d.v === 3) return fix(d); }
     } catch (e) {}
     const d = seed();
-    save(d);
-    return d;
+    return fix(d);
   }
+  function post(d, rid, o) {
+    const r = d.rooms.find((x) => x.id === rid); if (!r) return null;
+    const p = Object.assign({ id: Date.now(), by: "s", name: "", text: "", file: "", price: 0, at: Date.now() }, o);
+    r.posts.push(p); save(d); return p;
+  }
+  function mkRoom(d, tid, type, name) {
+    const r = { id: tid + "-" + Date.now().toString(36), tid, type, name, seenT: Date.now(), posts: [] };
+    d.rooms.push(r); save(d); return r;
+  }
+  const toman = (n) => fa(Number(n).toLocaleString("en-US")).replace(/,/g, "٬") + " تومان";
   function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   function reset() { try { localStorage.removeItem(KEY); } catch (e) {} }
 
@@ -148,6 +179,7 @@
   function signup(d, o) {
     const t = { id: "t" + Date.now().toString(36), slug: o.slug, salt: o.salt || "", pass: o.pass || "", fresh: true, name: o.name, subject: o.subject, bio: "سوال، نتیجه یا هر چیزی درباره‌ی کلاس رو از همین‌جا بفرست.", topics: o.topics || [], levels: grades.slice(), faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 0, created: Date.now() };
     d.teachers.push(t);
+    d.rooms.push(...seedRooms([t], Date.now()));
     d.session = t.id;
     save(d);
     return t;
@@ -230,5 +262,5 @@
     clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, 2600);
   }
 
-  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, hash, salt, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
+  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, hash, salt, post, mkRoom, toman, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
 })();
