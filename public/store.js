@@ -42,6 +42,8 @@
     bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>',
     shield: '<path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>'
   };
   const icon = (n, size) => raw('<svg class="ic" width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || "") + "</svg>");
@@ -139,8 +141,12 @@
   function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   function reset() { try { localStorage.removeItem(KEY); } catch (e) {} }
 
+  // رمز هیچ‌وقت خام ذخیره نمی‌شه؛ فقط هشِ نمک‌دارش توی همین مرورگر می‌مونه.
+  const hex = (u) => Array.from(u).map((x) => x.toString(16).padStart(2, "0")).join("");
+  const salt = () => hex(crypto.getRandomValues(new Uint8Array(8)));
+  async function hash(pw, s) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s + ":" + pw)))); }
   function signup(d, o) {
-    const t = { id: "t" + Date.now().toString(36), slug: o.slug, name: o.name, subject: o.subject, bio: "سوال، نتیجه یا هر چیزی درباره‌ی کلاس رو از همین‌جا بفرست.", topics: o.topics || [], levels: grades.slice(), faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 0, created: Date.now() };
+    const t = { id: "t" + Date.now().toString(36), slug: o.slug, salt: o.salt || "", pass: o.pass || "", fresh: true, name: o.name, subject: o.subject, bio: "سوال، نتیجه یا هر چیزی درباره‌ی کلاس رو از همین‌جا بفرست.", topics: o.topics || [], levels: grades.slice(), faq: defFaq(), quick: defQuick(), from: 10, to: 22, quiet: false, saved: 0, created: Date.now() };
     d.teachers.push(t);
     d.session = t.id;
     save(d);
@@ -224,5 +230,5 @@
     clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, 2600);
   }
 
-  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
+  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, hash, salt, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
 })();

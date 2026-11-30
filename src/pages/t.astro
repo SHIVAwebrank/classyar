@@ -2,9 +2,9 @@
 import Base from "../layouts/Base.astro";
 import { brand } from "../config.js";
 ---
-<Base title={`ارسال پیام به معلم، ${brand}`} description="سوال، نتیجه یا درخواست ثبت‌نامت رو از همین صفحه برای معلم بفرست." cls="tp">
+<Base title={`پیام به معلم، ${brand}`} description="سوال، نتیجه یا درخواست ثبت‌نامت رو از همین صفحه برای معلم بفرست." cls="tp">
   <div id="root"></div>
-  <footer class="tp-foot"><a class="logo" href="./"><i></i><span>{brand}</span></a><span>ساخته‌شده با {brand}</span></footer>
+  <footer class="tp-foot"><a class="logo" href="./"><i></i><span>{brand}</span></a><span>معلمی؟ <a href="start">حساب خودت رو بساز</a></span></footer>
 
   <script is:inline src="store.js"></script>
   <script is:inline>
@@ -28,7 +28,7 @@ import { brand } from "../config.js";
     };
 
     function directory() {
-      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>معلم‌ها</h1><p class="muted">این صفحه‌ی دمو است. یکی از معلم‌های نمونه رو انتخاب کن.</p>
+      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>به کدوم معلم پیام می‌دی؟</h1>${slug ? h`<p class="awaybar">${icon("clock", 16)}لینک «${slug}» روی این دستگاه پیدا نشد. توی نسخه‌ی آزمایشی، حساب هر معلم فقط روی دستگاهی هست که ساخته شده.</p>` : ""}<p class="muted">معمولاً معلمت لینک خودش رو بهت می‌ده و مستقیم وارد صفحه‌اش می‌شی. این‌جا می‌تونی با یک معلم نمونه امتحان کنی.</p>
         <ul class="dir">${d.teachers.map((t) => h`<li><a href="t?id=${t.slug}">${avatar(t.name, 44)}<span><b>${t.name}</b><small>${t.subject}</small></span>${icon("back")}</a></li>`)}</ul></section></main>`;
     }
 
@@ -58,7 +58,8 @@ import { brand } from "../config.js";
           <ol class="steps"><li class="on">${icon("check", 14)}فرستاده شد</li><li>${icon("eye", 14)}معلم دید</li><li>${icon("other", 14)}جواب</li></ol>
           <p class="where">${icon("bell", 15)}<span>جواب همین‌جا توی «پیام‌های من» میاد و روی همون زبانه یه نشان قرمز می‌بینی.</span></p>
           ${canNotify() === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}وقتی جواب اومد خبرم کن</button>` : ""}
-          <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div></section>`;
+          <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div>
+          <p class="peek">نسخه‌ی آزمایشی: برای دیدن سمت معلم، <a href="start#login">وارد پنل معلم شو</a>. همین پیام بالای «گفت‌وگوها» نشسته.</p></section>`;
       }
       const c = COPY[st.kind], s = st.saved;
       const kindsRow = h`<div class="kinds" role="radiogroup" aria-label="نوع پیام">
@@ -86,7 +87,7 @@ import { brand } from "../config.js";
         <label>${c.text}<textarea id="f-text" maxlength="${CY.LIMIT.text}" placeholder="${c.ph}"></textarea></label>
         <div class="hp" aria-hidden="true"><label>این خانه رو خالی بذار<input id="f-web" tabindex="-1" autocomplete="off" /></label></div>
         <div class="sg" id="sg" hidden></div>
-        <label>${c.file}<input id="f-file" type="file" accept="image/*,.pdf" /><small class="muted">عکس یا PDF تا ۵ مگابایت. توی دمو فایل جایی فرستاده نمی‌شه؛ فقط اسمش ثبت می‌شه.</small></label>
+        <label>${c.file}<input id="f-file" type="file" accept="image/*,.pdf" /><small class="muted">عکس یا PDF تا ۵ مگابایت. توی نسخه‌ی آزمایشی فایل جایی فرستاده نمی‌شه؛ فقط اسمش ثبت می‌شه.</small></label>
         <p class="err" id="err" role="alert"></p>
         <button class="btn pri lg" type="submit">${icon("send", 18)}بفرست برای ${T.name}</button>
         <p class="safe">${icon("shield", 14)}<span>این فرم با سپر ضدربات و سقف تعداد پیام محافظت می‌شه.</span></p>
@@ -294,6 +295,8 @@ import { brand } from "../config.js";
     .dir a{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px}
     .dir a:hover{border-color:var(--pri)}.dir span:not(.av){flex:1;display:grid;line-height:1.5}.dir small{color:var(--muted)}.dir .ic{transform:scaleX(-1);color:var(--muted)}
     .tp-foot{max-width:640px;margin:0 auto;padding:0 16px 32px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.8rem}
+    .tp-foot a:not(.logo),.peek a{color:var(--pri2);font-weight:600;text-decoration:underline}
+    .peek{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line2);padding-top:12px;margin-top:6px}
     .tp-foot .logo{font-size:.95rem}.tp-foot .logo i{width:20px;height:20px;border-radius:6px}
     @media (max-width:460px){.two{grid-template-columns:1fr}.kind{grid-template-columns:1fr;justify-items:start;gap:6px}.kind i{grid-row:auto}}
   </style>
