@@ -9,7 +9,8 @@ import { brand } from "../config.js";
   </div>
 
   <script is:inline src="store.js"></script>
-  <script is:inline>
+  <script is:inline type="module">
+    await CY.bootPanel();
     const { fa, h, icon, kinds, days, save, reset, reply, first, lastT, ago, dur, code, avatar, toast, status, ping, askNotify, canNotify, badge, D } = CY;
     const BRAND = document.title.split("، ").pop();
     let d = CY.db();
@@ -295,10 +296,10 @@ import { brand } from "../config.js";
             <li>${icon("check", 15)}<span>پیام‌های پر از لینک می‌رن توی «مشکوک» <b class="num">${fa(spams().length)}</b></span></li>
             <li>${icon("check", 15)}<span>فقط عکس یا PDF، تا ۵ مگابایت</span></li>
           </ul>
-          <p class="muted">توی نسخه‌ی آزمایشی این بررسی‌ها و رمز ورود فقط توی همین مرورگر نگه داشته می‌شن. بررسی سمت سرور برای نسخه‌ی اصلی برنامه‌ریزی شده و هنوز ساخته نشده.</p>
+          <p class="muted">رمزت به‌صورت رمزنگاری‌شده روی سرور نگه داشته می‌شه و سقف تعداد پیام همون‌جا هم بررسی می‌شه.</p>
         </section>
         <section class="card pad form">
-          <h2>نسخه‌ی آزمایشی</h2><p class="muted">حساب و پیام‌ها فقط روی همین دستگاه و همین مرورگر ذخیره می‌شن. با بازنشانی، حسابی که ساختی هم پاک می‌شه.</p>
+          <h2>حافظه‌ی این مرورگر</h2><p class="muted">حساب و پیام‌هات روی سرور می‌مونن. بازنشانی فقط حافظه‌ی همین مرورگر رو پاک می‌کنه و از حساب بیرون میای.</p>
           <div class="row"><button class="btn" type="button" data-act="resetDemo">بازنشانی همه‌ی داده‌ها</button><button class="btn" type="button" data-act="logout">${icon("logout", 15)}خروج از پنل</button></div>
         </section>`;
     }
@@ -354,17 +355,17 @@ import { brand } from "../config.js";
 
     const A = {
       nav: (b) => go(b.dataset.v),
-      logout: () => { d.session = null; T.seen = 0; persist(); location.href = "start"; },
+      logout: async () => { T.seen = 0; persist(); await CY.flush(); CY.logoutSrv(); d.session = null; save(d); location.href = "start"; },
       quiet: () => { T.quiet = !T.quiet; T.seen = Date.now(); persist(); draw(); toast(T.quiet ? "به شاگردها گفته می‌شه فعلاً پاسخ‌گو نیستی." : "وضعیتت برای شاگردها شد «آنلاین»."); },
       bell: () => { st.bell = !st.bell; drawTop(); },
       readAll: () => { fresh().forEach(seen); persist(); st.bell = false; draw(); },
       openMsg: (b) => { st.bell = false; st.bulk = false; st.kind = "all"; st.status = "any"; st.topic = ""; st.q = ""; st.open = +b.dataset.id; seen(byId(st.open)); persist(); go("inbox"); },
       room: (b) => { st.room = b.dataset.id; draw(); },
-      delPost: (b) => { const r = myRooms().find((x) => x.id === st.room); r.posts = r.posts.filter((p) => p.id !== +b.dataset.id); persist(); draw(); },
-      delRoom: () => { if (!confirm("این کانال یا گروه با همه‌ی پیام‌هاش حذف بشه؟")) return; d.rooms = d.rooms.filter((x) => x.id !== st.room); st.room = null; persist(); draw(); },
+      delPost: (b) => { CY.gone("posts", +b.dataset.id); const r = myRooms().find((x) => x.id === st.room); r.posts = r.posts.filter((p) => p.id !== +b.dataset.id); persist(); draw(); },
+      delRoom: () => { if (!confirm("این کانال یا گروه با همه‌ی پیام‌هاش حذف بشه؟")) return; CY.gone("rooms", st.room); d.rooms = d.rooms.filter((x) => x.id !== st.room); st.room = null; persist(); draw(); },
       notif: () => askNotify(() => { draw(); if (canNotify() === "granted") toast("اعلان مرورگر روشن شد."); }),
       unspam: () => { const m = byId(st.open); m.spam = false; m.nt = true; persist(); st.status = "open"; toast("به صندوق اصلی برگشت."); draw(); },
-      del: () => { d.msgs.splice(d.msgs.indexOf(byId(st.open)), 1); st.open = null; persist(); toast("حذف شد."); draw(); },
+      del: () => { CY.gone("msgs", st.open); d.msgs.splice(d.msgs.indexOf(byId(st.open)), 1); st.open = null; persist(); toast("حذف شد."); draw(); },
       copy: () => { try { navigator.clipboard.writeText(link()).then(() => toast("لینک کپی شد."), () => toast(link())); } catch (e) { toast(link()); } },
       kind: (b) => { st.kind = b.dataset.k; st.topic = ""; st.open = null; if (b.dataset.go) { st.status = "open"; st.q = ""; go("inbox"); } else draw(); },
       status: (b) => { st.status = b.dataset.s; st.topic = ""; st.open = null; draw(); },

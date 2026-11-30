@@ -2,3 +2,7 @@ node_modules/
 dist/
 .astro/
 .DS_Store
+
+server/.account
+server/.wrangler/
+server/node_modules/

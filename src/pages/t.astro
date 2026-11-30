@@ -7,7 +7,8 @@ import { brand } from "../config.js";
   <footer class="tp-foot"><a class="logo" href="./"><i></i><span>{brand}</span></a><span>می‌خوای پیام بگیری؟ <a href="start">حساب خودت رو بساز</a></span></footer>
 
   <script is:inline src="store.js"></script>
-  <script is:inline>
+  <script is:inline type="module">
+    await CY.bootPage(new URLSearchParams(location.search).get("id"));
     const { fa, h, icon, kinds, grades, send, first, lastT, away, status, guard, ping, askNotify, canNotify, badge, ago, code, avatar, words, toast } = CY;
     let d = CY.db();
     const slug = new URLSearchParams(location.search).get("id");
@@ -28,7 +29,7 @@ import { brand } from "../config.js";
     };
 
     function directory() {
-      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>به کی پیام می‌دی؟</h1>${slug ? h`<p class="awaybar">${icon("clock", 16)}لینک «${slug}» روی این دستگاه پیدا نشد. توی نسخه‌ی آزمایشی، هر حساب فقط روی دستگاهی هست که ساخته شده.</p>` : ""}<p class="muted">معمولاً گیرنده لینک خودش رو بهت می‌ده و مستقیم وارد صفحه‌اش می‌شی. صفحه‌هایی که روی این دستگاه هستن این‌هان؛ اون‌هایی که «نمونه» خوردن ساختگی‌ان.</p>
+      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>به کی پیام می‌دی؟</h1>${slug ? h`<p class="awaybar">${icon("clock", 16)}${CY.sync.down ? "الان به سرور وصل نمی‌شم. اینترنتت رو چک کن و صفحه رو دوباره باز کن." : "صفحه‌ای با نشانی «" + slug + "» پیدا نشد. لینک رو دوباره از فرستنده‌اش بگیر."}</p>` : ""}<p class="muted">معمولاً گیرنده لینک خودش رو بهت می‌ده و مستقیم وارد صفحه‌اش می‌شی. صفحه‌هایی که روی این دستگاه هستن این‌هان؛ اون‌هایی که «نمونه» خوردن ساختگی‌ان.</p>
         <ul class="dir">${d.teachers.map((t) => h`<li><a href="t?id=${t.slug}">${avatar(t.name, 44)}<span><b>${t.name}</b><small>${t.subject}${t.pass ? "" : " · نمونه"}</small></span>${icon("back")}</a></li>`)}</ul></section></main>`;
     }
 
@@ -60,7 +61,7 @@ import { brand } from "../config.js";
           <p class="where">${icon("bell", 15)}<span>جواب همین‌جا توی «پیام‌های من» میاد و روی همون زبانه یه نشان قرمز می‌بینی.</span></p>
           ${canNotify() === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}وقتی جواب اومد خبرم کن</button>` : ""}
           <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div>
-          <p class="peek">${T.pass ? h`نسخه‌ی آزمایشی: این پیام فقط وقتی دیده می‌شه که ${T.name} روی همین مرورگر <a href="start#login">وارد پنلش</a> بشه. از یک دستگاه دیگه هنوز به دستش نمی‌رسه.` : h`این صفحه نمونه‌ست و کسی پشتش نیست، پس جوابی نمیاد. برای دیدن طرف گیرنده، از <a href="start#login">ورود</a> همین حساب نمونه رو باز کن؛ پیامت بالای «گفت‌وگوها» نشسته.`}</p></section>`;
+          <p class="peek" ${T.srv ? "hidden" : ""}>${T.pass ? h`نسخه‌ی آزمایشی: این پیام فقط وقتی دیده می‌شه که ${T.name} روی همین مرورگر <a href="start#login">وارد پنلش</a> بشه. از یک دستگاه دیگه هنوز به دستش نمی‌رسه.` : h`این صفحه نمونه‌ست و کسی پشتش نیست، پس جوابی نمیاد. برای دیدن طرف گیرنده، از <a href="start#login">ورود</a> همین حساب نمونه رو باز کن؛ پیامت بالای «گفت‌وگوها» نشسته.`}</p></section>`;
       }
       const c = COPY[st.kind], s = st.saved;
       const kindsRow = h`<div class="kinds" role="radiogroup" aria-label="نوع پیام">
@@ -88,7 +89,7 @@ import { brand } from "../config.js";
         <label>${c.text}<textarea id="f-text" maxlength="${CY.LIMIT.text}" placeholder="${c.ph}"></textarea></label>
         <div class="hp" aria-hidden="true"><label>این خانه رو خالی بذار<input id="f-web" tabindex="-1" autocomplete="off" /></label></div>
         <div class="sg" id="sg" hidden></div>
-        <label>${c.file}<input id="f-file" type="file" accept="image/*,.pdf" /><small class="muted">عکس یا PDF تا ۵ مگابایت. توی نسخه‌ی آزمایشی فایل جایی فرستاده نمی‌شه؛ فقط اسمش ثبت می‌شه.</small></label>
+        <label>${c.file}<input id="f-file" type="file" accept="image/*,.pdf" /><small class="muted">عکس یا PDF تا ۵ مگابایت. فعلاً خودِ فایل فرستاده نمی‌شه؛ فقط اسمش ثبت می‌شه.</small></label>
         <p class="err" id="err" role="alert"></p>
         <button class="btn pri lg" type="submit">${icon("send", 18)}بفرست برای ${T.name}</button>
         <p class="safe">${icon("shield", 14)}<span>این فرم با سپر ضدربات و سقف تعداد پیام محافظت می‌شه.</span></p>
@@ -190,8 +191,8 @@ import { brand } from "../config.js";
         const b = e.target.closest("[data-act]"); if (!b) return;
         const a = b.dataset.act;
         if (a === "room") { st.room = b.dataset.id; draw(); }
-        else if (a === "buy") { d = CY.db(); d.bought.push(+b.dataset.id); CY.save(d); draw(); toast("خرید ثبت شد. توی نسخه‌ی آزمایشی پرداخت واقعی وصل نیست."); }
-        else if (a === "getfile") toast("توی نسخه‌ی آزمایشی فایل واقعی بارگذاری نشده.");
+        else if (a === "buy") { d = CY.db(); d.bought.push(+b.dataset.id); CY.save(d); draw(); toast("خرید ثبت شد. پرداخت واقعی هنوز وصل نیست."); }
+        else if (a === "getfile") toast("بارگذاری فایل هنوز وصل نیست.");
         else if (a === "tab") { st.tab = b.dataset.t; st.sent = null; draw(); }
         else if (a === "again") { st.sent = null; st.ask = false; st.t0 = Date.now(); draw(); }
         else if (a === "ask" || a === "guide") { st.ask = a === "ask"; draw(); if (st.ask) $("f-name").focus(); }

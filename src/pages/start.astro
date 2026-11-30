@@ -37,7 +37,7 @@ import { brand } from "../config.js";
           <label>رمز عبور<input id="u-pass" type="password" autocomplete="new-password" placeholder="حداقل ۶ حرف" /></label>
           <p class="err" id="u-err" role="alert"></p>
           <button class="btn pri lg" type="submit">ساخت حساب و ورود به پنل</button>
-          <p class="fine">نسخه‌ی آزمایشی: حساب و پیام‌ها فقط روی همین دستگاه و همین مرورگر ذخیره می‌شن. رمزی که جای دیگه استفاده می‌کنی این‌جا نذار.</p>
+          <p class="fine">حسابت روی سرور ساخته می‌شه و از هر دستگاهی با همین نام کاربری و رمز وارد می‌شی. رمز به‌صورت رمزنگاری‌شده نگه داشته می‌شه.</p>
         </form>
 
         <div id="in" hidden>
@@ -85,9 +85,17 @@ import { brand } from "../config.js";
       if (!u) return fail("نام کاربری رو بنویس.", "l-user");
       d = CY.db();
       const t = d.teachers.find((x) => x.slug === u);
-      if (!t) return fail("حسابی با این نام کاربری روی این دستگاه نیست. اگه تازه‌واردی، از «ثبت‌نام» حساب بساز.", "l-user");
-      if (!t.pass) return enter(t.id);
+      if (t && !t.pass) return enter(t.id);
       if (!$("l-pass").value) return fail("رمز عبور رو بنویس.", "l-pass");
+      $("l-err").textContent = "";
+      try { await CY.loginSrv(u, $("l-pass").value); location.href = "panel"; return; }
+      catch (er) {
+        if (er.code === "wrong") return fail("رمز عبور درست نیست.", "l-pass");
+        if (er.code === "slow") return fail("چند بار پشت هم تلاش کردی. چند دقیقه‌ی دیگه دوباره امتحان کن.", "l-pass");
+        if (er.code !== "none") return fail("الان به سرور وصل نمی‌شم. اینترنتت رو چک کن و دوباره امتحان کن.", "l-user");
+      }
+      // حسابی که قبل از سرور، فقط روی همین مرورگر ساخته شده
+      if (!t || t.srv) return fail("حسابی با این نام کاربری نیست. اگه تازه‌واردی، از «ثبت‌نام» حساب بساز.", "l-user");
       if ((await CY.hash($("l-pass").value, t.salt)) !== t.pass) return fail("رمز عبور درست نیست.", "l-pass");
       enter(t.id);
     });
@@ -102,8 +110,13 @@ import { brand } from "../config.js";
       if ($("u-pass").value.length < 6) return fail("رمز عبور باید حداقل ۶ حرف باشه.", "u-pass");
       d = CY.db();
       if (d.teachers.some((t) => t.slug === v("u-slug"))) return fail("این نام کاربری قبلاً گرفته شده.", "u-slug");
-      const salt = CY.salt(), pass = await CY.hash($("u-pass").value, salt);
-      CY.signup(d, { name: v("u-name"), subject: v("u-subject"), slug: v("u-slug"), salt, pass });
+      $("u-err").textContent = "";
+      try { await CY.signupSrv({ name: v("u-name"), subject: v("u-subject"), slug: v("u-slug") }, $("u-pass").value); }
+      catch (er) {
+        if (er.code === "taken") return fail("این نام کاربری قبلاً گرفته شده.", "u-slug");
+        if (er.code === "slow") return fail("امروز از این شبکه چند حساب ساخته شده. فردا دوباره امتحان کن.", "u-slug");
+        return fail("الان به سرور وصل نمی‌شم. اینترنتت رو چک کن و دوباره امتحان کن.", "u-name");
+      }
       location.href = "panel";
     });
   </script>

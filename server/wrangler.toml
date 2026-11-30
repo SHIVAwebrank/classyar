@@ -1,0 +1,9 @@
+name = "classyar-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "classyar"
+database_id = "c0b0d428-feee-45f4-ba25-025c8b2baf48"

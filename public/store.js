@@ -1,7 +1,7 @@
 // داده‌ی مشترک دمو (چند معلم، هر کدام با پنل خودش).
 // همه‌چیز فقط در localStorage همین مرورگر می‌ماند.
 (function () {
-  const KEY = "cy_v3";
+  let KEY = "cy_v3";
   const M = 6e4, H = 36e5, D = 864e5;
   const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
   const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -163,7 +163,7 @@
   }
   function post(d, rid, o) {
     const r = d.rooms.find((x) => x.id === rid); if (!r) return null;
-    const p = Object.assign({ id: Date.now(), by: "s", name: "", text: "", file: "", price: 0, at: Date.now() }, o);
+    const p = Object.assign({ id: Date.now() * 1000 + Math.floor(Math.random() * 1000), by: "s", name: "", text: "", file: "", price: 0, at: Date.now() }, o);
     r.posts.push(p); save(d); return p;
   }
   function mkRoom(d, tid, type, name) {
@@ -171,8 +171,8 @@
     d.rooms.push(r); save(d); return r;
   }
   const toman = (n) => fa(Number(n).toLocaleString("en-US")).replace(/,/g, "٬") + " تومان";
-  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
-  function reset() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} if (sync.mode) kick(); }
+  function reset() { logoutSrv(); try { localStorage.removeItem(KEY); } catch (e) {} }
 
   // رمز هیچ‌وقت خام ذخیره نمی‌شه؛ فقط هشِ نمک‌دارش توی همین مرورگر می‌مونه.
   const hex = (u) => Array.from(u).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -188,7 +188,7 @@
   }
   function send(d, tid, o) {
     const at = Date.now();
-    const m = Object.assign({ id: d.msgs.reduce((a, x) => Math.max(a, x.id), 1000) + 1, tid, at, topic: "", exam: "", score: "", file: "", status: "new", nt: true, ns: false, readAt: 0, spam: false, star: false, wall: false, pub: false, me: true }, o, { thread: [{ f: "s", t: o.text || "", at }] });
+    const m = Object.assign({ id: sync.mode === "s" ? 1e8 + Math.floor(Math.random() * 9e8) : d.msgs.reduce((a, x) => Math.max(a, x.id), 1000) + 1, tid, at, topic: "", exam: "", score: "", file: "", status: "new", nt: true, ns: false, readAt: 0, spam: false, star: false, wall: false, pub: false, me: true }, o, { thread: [{ f: "s", t: o.text || "", at }] });
     delete m.text;
     d.msgs.push(m);
     save(d);
@@ -264,5 +264,162 @@
     clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, 2600);
   }
 
-  window.CY = { fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, hash, salt, post, mkRoom, toman, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
+  // ---- همگام‌سازی با سرور ----
+  // localStorage فقط حافظه‌ی موقته؛ حساب‌ها و پیام‌های واقعی روی سرور می‌مونن.
+  const API = "https://classyar-api.shiva-7c6.workers.dev";
+  const TOK = "cy_tok", KEYS = "cy_keys", J = JSON.stringify;
+  const ls = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, J(v)); } catch (e) {} return null; };
+  const sync = { mode: "", slug: "", tid: "", snap: {}, busy: false, again: false, gone: [], fails: 0, down: false };
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+  const write = (d) => { try { localStorage.setItem(KEY, J(d)); } catch (e) {} };
+  const bare = (m) => { const c = Object.assign({}, m); delete c.me; return c; };
+  const meta = (r) => ({ id: r.id, tid: r.tid, type: r.type, name: r.name, seenT: r.seenT });
+  const changed = (before, d) => { if (J(d) !== before) { write(d); window.dispatchEvent(new Event("storage")); } };
+  async function call(method, path, data, token) {
+    let r;
+    try { r = await fetch(API + path, { method, keepalive: true, headers: Object.assign({ "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}), body: data === undefined ? undefined : J(data) }); }
+    catch (e) { throw { net: true, code: "net" }; }
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw { status: r.status, code: j.error || "" };
+    return j;
+  }
+  // خطای ۴xx (جز ورود و سقف تعداد) تکرار نمی‌شه؛ بقیه دفعه‌ی بعد دوباره امتحان می‌شن.
+  async function soft(p) { try { return await p; } catch (e) { if (e && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) return null; throw e; } }
+
+  // صاحب صفحه
+  function mergeOwner(s) {
+    const d = db(), before = J(d), sn = sync.snap, tid = sync.tid;
+    const take = (k, local, remote) => { if (local && sn[k] !== undefined && sn[k] !== J(local)) return local; sn[k] = J(remote); return remote; };
+    const dead = (kind, id) => sync.gone.some((g) => g[0] === kind && String(g[1]) === String(id));
+    const i = d.teachers.findIndex((t) => t.id === tid);
+    if (i < 0) { d.teachers.push(s.teacher); sn.t = J(s.teacher); } else d.teachers[i] = take("t", d.teachers[i], s.teacher);
+    const lm = new Map(d.msgs.filter((m) => m.tid === tid).map((m) => [m.id, bare(m)]));
+    d.msgs = d.msgs.filter((m) => m.tid !== tid).concat(s.msgs.filter((m) => !dead("msgs", m.id)).map((m) => take("m:" + m.id, lm.get(m.id), m)));
+    const lr = new Map(d.rooms.filter((r) => r.tid === tid).map((r) => [r.id, r]));
+    const rooms = s.rooms.filter((r) => !dead("rooms", r.id)).map((r) => {
+      const L = lr.get(r.id), ids = new Set(r.posts.map((p) => p.id));
+      const extra = L ? L.posts.filter((p) => !ids.has(p.id) && !sn["p:" + p.id]) : [];
+      r.posts.forEach((p) => { sn["p:" + p.id] = 1; });
+      return Object.assign({}, take("r:" + r.id, L && meta(L), meta(r)), { posts: r.posts.filter((p) => !dead("posts", p.id)).concat(extra).sort((a, b) => a.at - b.at) });
+    });
+    lr.forEach((L, id) => { if (sn["r:" + id] === undefined && !s.rooms.some((r) => r.id === id)) rooms.push(L); });
+    d.rooms = d.rooms.filter((r) => r.tid !== tid).concat(rooms);
+    changed(before, d);
+  }
+  async function pushOwner() {
+    const tok = ls(TOK); if (!tok) return;
+    const d = db(), sn = sync.snap, tid = sync.tid, t = d.teachers.find((x) => x.id === tid); if (!t) return;
+    const put = async (k, cur, path) => { const j = J(cur); if (sn[k] === j) return; await soft(call("PUT", path, { data: cur }, tok.token)); sn[k] = j; };
+    while (sync.gone.length) { const g = sync.gone[0]; await soft(call("DELETE", "/" + g[0] + "/" + encodeURIComponent(g[1]), undefined, tok.token)); sync.gone.shift(); }
+    await put("t", t, "/me");
+    for (const m of d.msgs) if (m.tid === tid && sn["m:" + m.id] !== undefined) await put("m:" + m.id, bare(m), "/msgs/" + m.id);
+    for (const r of d.rooms) if (r.tid === tid) {
+      await put("r:" + r.id, meta(r), "/rooms/" + encodeURIComponent(r.id));
+      for (const p of r.posts) if (!sn["p:" + p.id]) { await soft(call("POST", "/posts", { rid: r.id, data: p }, tok.token)); sn["p:" + p.id] = 1; }
+    }
+  }
+  const gone = (kind, id) => { if (sync.mode === "t") sync.gone.push([kind, id]); };
+
+  // فرستنده (بدون حساب): هر پیام یک کلید مخفی داره که فقط توی همین مرورگر می‌مونه.
+  const myKeys = () => { const k = ls(KEYS) || {}; return Object.keys(k).filter((x) => x.slice(0, 2) === "m:").slice(-90).map((x) => k[x]); };
+  function mergeGuest(s) {
+    const d = read() || { v: 3, session: null, teachers: [], msgs: [], rooms: [], bought: [] }, before = J(d), sn = sync.snap, keys = ls(KEYS) || {};
+    const lt = d.teachers[0], pend = lt && sn.saved !== undefined ? Math.max(0, (lt.saved || 0) - sn.saved) : 0;
+    sn.saved = s.teacher.saved || 0;
+    d.teachers = [Object.assign(s.teacher, { saved: sn.saved + pend })];
+    const lm = new Map(d.msgs.map((m) => [m.id, m])), out = new Map(), nT = (x) => x.thread.filter((e) => e.f === "t").length;
+    s.msgs.forEach((m) => out.set(m.id, Object.assign(m, { me: false })));
+    s.mine.forEach((m) => {
+      const L = lm.get(m.id), ats = m.thread.map((e) => e.f + e.at);
+      sn["m:" + m.id] = ats;
+      const wait = L ? L.thread.filter((e) => e.f === "s" && !ats.includes("s" + e.at)) : [];
+      out.set(m.id, Object.assign({}, m, { me: true, ns: L ? (nT(m) > nT(L) ? true : !!L.ns) : false, thread: m.thread.concat(wait) }));
+    });
+    d.msgs.forEach((m) => { if (m.me && !out.has(m.id) && !keys["s:" + m.id]) out.set(m.id, m); });
+    d.msgs = [...out.values()];
+    const lr = new Map(d.rooms.map((r) => [r.id, r]));
+    d.rooms = s.rooms.map((r) => {
+      const L = lr.get(r.id), ids = new Set(r.posts.map((p) => p.id));
+      const wait = L ? L.posts.filter((p) => p.me && !ids.has(p.id) && !keys["q:" + p.id]) : [];
+      return Object.assign(r, { posts: r.posts.map((p) => Object.assign(p, { me: !!keys["p:" + p.id] })).concat(wait) });
+    });
+    changed(before, d);
+  }
+  async function pushGuest() {
+    const d = read(); if (!d) return;
+    const keys = ls(KEYS) || {}, sn = sync.snap, base = "/p/" + sync.slug;
+    const setK = (k, v) => { keys[k] = v; ls(KEYS, keys); };
+    for (const m of d.msgs) if (m.me) {
+      if (!keys["m:" + m.id]) setK("m:" + m.id, hex(crypto.getRandomValues(new Uint8Array(16))));
+      if (!keys["s:" + m.id]) {
+        await soft(call("POST", base + "/msgs", { id: m.id, key: keys["m:" + m.id], data: Object.assign(bare(m), { text: m.thread[0].t }) }));
+        setK("s:" + m.id, 1); sn["m:" + m.id] = ["s" + m.thread[0].at];
+      }
+      const known = sn["m:" + m.id]; if (!known) continue;
+      for (const e of m.thread) if (e.f === "s" && !known.includes("s" + e.at)) { await soft(call("POST", base + "/follow", { id: m.id, key: keys["m:" + m.id], text: e.t, at: e.at })); known.push("s" + e.at); }
+    }
+    for (const r of d.rooms) for (const p of r.posts) if (p.me && !keys["q:" + p.id]) { setK("p:" + p.id, 1); await soft(call("POST", base + "/posts", { rid: r.id, data: bare(p) })); setK("q:" + p.id, 1); }
+    const t = d.teachers[0];
+    if (t && sn.saved !== undefined) { let n = Math.min(3, (t.saved || 0) - sn.saved); while (n-- > 0) { await soft(call("POST", base + "/saved", {})); sn.saved++; } }
+  }
+
+  async function tick(pull) {
+    if (!sync.mode) return;
+    if (sync.busy) { sync.again = true; return; }
+    sync.busy = true;
+    try {
+      if (sync.mode === "t") { await pushOwner(); if (pull) mergeOwner(await call("GET", "/me", undefined, (ls(TOK) || {}).token)); }
+      else { await pushGuest(); if (pull) mergeGuest(await call("POST", "/p/" + sync.slug + "/sync", { keys: myKeys() })); }
+      sync.fails = 0;
+    } catch (e) {
+      if (e && e.status === 401 && sync.mode === "t") { ls(TOK, null); const d = db(); d.session = null; write(d); location.href = "start#login"; return; }
+      if (++sync.fails === 3) toast("ارتباط با سرور قطع شده؛ دوباره تلاش می‌کنم.");
+    }
+    sync.busy = false;
+    if (sync.again) { sync.again = false; tick(false); }
+  }
+  const kick = () => { clearTimeout(kick.h); kick.h = setTimeout(() => tick(false), 150); };
+  const flush = () => { clearTimeout(kick.h); return tick(false); };
+  function loop(ms) {
+    setInterval(() => { if (!document.hidden) tick(true); }, ms);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(true); });
+  }
+  function enter(r) {
+    const d = db(), id = r.teacher.id;
+    d.teachers = d.teachers.filter((t) => t.id !== id && t.slug !== r.teacher.slug).concat([r.teacher]);
+    d.msgs = d.msgs.filter((m) => m.tid !== id).concat(r.msgs);
+    d.rooms = d.rooms.filter((x) => x.tid !== id).concat(r.rooms);
+    d.session = id; write(d);
+  }
+  async function signupSrv(o, password) {
+    const r = await call("POST", "/signup", { password, teacher: { slug: o.slug, name: o.name, subject: o.subject, bio: "سوال، نتیجه یا هر چیزی درباره‌ی کلاس رو از همین‌جا بفرست.", topics: [], levels: grades.slice(), faq: defFaq(), quick: defQuick(), from: 10, to: 22 } });
+    ls(TOK, { tid: r.teacher.id, token: r.token }); enter(r);
+  }
+  async function loginSrv(slug, password) {
+    const r = await call("POST", "/login", { slug, password });
+    ls(TOK, { tid: r.tid, token: r.token }); enter(await call("GET", "/me", undefined, r.token));
+  }
+  function logoutSrv() { const tok = ls(TOK); if (tok) { call("POST", "/logout", undefined, tok.token).catch(() => {}); ls(TOK, null); } sync.mode = ""; }
+  async function bootPanel() {
+    const d = db(), tok = ls(TOK), t = d.teachers.find((x) => x.id === d.session);
+    if (!t || !t.srv) return;
+    if (!tok || tok.tid !== t.id) { d.session = null; write(d); return; }
+    sync.mode = "t"; sync.tid = t.id;
+    try { mergeOwner(await call("GET", "/me", undefined, tok.token)); }
+    catch (e) { if (e && e.status === 401) { ls(TOK, null); d.session = null; write(d); sync.mode = ""; return; } }
+    loop(8000);
+  }
+  async function bootPage(slug) {
+    if (!slug || !/^[a-z0-9-]{3,20}$/.test(slug)) return;
+    const local = db().teachers.find((t) => t.slug === slug);
+    if (local && !local.srv) return;
+    const key = "cy_p_" + slug; let s = null;
+    try { s = await call("POST", "/p/" + slug + "/sync", { keys: myKeys() }); }
+    catch (e) { if (e && e.status === 404) return; if (!localStorage.getItem(key)) { sync.down = true; return; } }
+    KEY = key; sync.mode = "s"; sync.slug = slug;
+    if (s) mergeGuest(s);
+    loop(10000);
+  }
+
+  window.CY = { sync, gone, flush, signupSrv, loginSrv, logoutSrv, bootPanel, bootPage, fa, esc, h, raw, icon, kinds, grades, days, modes, enroll, db, save, reset, signup, hash, salt, post, mkRoom, toman, send, reply, first, lastT, away, status, guard, LIMIT, ping, askNotify, canNotify, badge, ago, dur, code, avatar, words, toast, D, H };
 })();
