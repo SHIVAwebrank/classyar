@@ -1,0 +1,413 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>پنل، کلاس‌یار</title><meta name="description" content="پنل: گفت‌وگوها، شاگردها، دیوار نتایج و پاسخ‌های آماده."><meta name="theme-color" content="#0d0b14"><link rel="icon" href="/classyar/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/classyar/_astro/index.vNfpqmv5.css">
+<link rel="stylesheet" href="/classyar/_astro/panel.D-cRo_X4.css"></head> <body class="panel">  <div class="shell"> <aside class="side" id="side"></aside> <div class="main"><div class="topbar" id="top"></div><main class="view" id="main"></main></div> </div> <script src="store.js"></script> <script type="module">
+    await CY.bootPanel();
+    const { fa, h, icon, kinds, days, save, reset, reply, first, lastT, ago, dur, code, avatar, toast, status, ping, askNotify, canNotify, badge, D } = CY;
+    const BRAND = document.title.split("، ").pop();
+    let d = CY.db();
+    const T = d.teachers.find((t) => t.id === d.session);
+    if (!T) location.replace("start");
+
+    const NAV = [["overview", "نمای کلی", "home"], ["inbox", "گفت‌وگوها", "inbox"], ["rooms", "کانال‌ها", "mega"], ["students", "شاگردها", "users"], ["wall", "دیوار نتایج", "trophy"], ["answers", "پاسخ‌های آماده", "zap"], ["settings", "تنظیمات", "settings"]];
+    const STATUS = [["open", "باز"], ["answered", "جواب‌داده"], ["star", "ستاره‌دار"], ["archived", "بایگانی"], ["spam", "مشکوک"], ["any", "همه"]];
+    const st = { view: (location.hash.slice(1) || "overview"), kind: "all", status: "open", topic: "", q: "", open: null, bell: false };
+    if (!NAV.some((n) => n[0] === st.view)) st.view = "overview";
+
+    const $ = (id) => document.getElementById(id);
+    const mine = () => d.msgs.filter((m) => m.tid === T.id && !m.spam);
+    const spams = () => d.msgs.filter((m) => m.tid === T.id && m.spam);
+    const fresh = () => mine().filter((m) => m.nt).sort((a, b) => b.thread[b.thread.length - 1].at - a.thread[a.thread.length - 1].at);
+    const isOpen = (m) => m.status === "new";
+    const byId = (id) => d.msgs.find((m) => m.id === +id);
+    const link = () => new URL("t?id=" + T.slug, location.href).href;
+    const snip = (m) => (m.kind === "result" ? [m.score, m.exam].filter(Boolean).join(" · ") : first(m));
+    const myRooms = () => d.rooms.filter((r) => r.tid === T.id);
+    const roomNew = () => myRooms().reduce((a, r) => a + r.posts.filter((p) => p.by === "s" && p.at > (r.seenT || 0)).length, 0);
+    const similar = (m) => (m.kind === "q" && m.topic ? mine().filter((x) => x.id !== m.id && x.kind === "q" && x.topic === m.topic && isOpen(x)) : []);
+
+    /* ---------- sidebar ---------- */
+    function drawSide() {
+      const n = mine().filter(isOpen).length, rn = roomNew();
+      $("side").innerHTML = h`
+        <a class="logo" href="./"><i>${icon("inbox", 16)}</i><span>${BRAND}</span></a>
+        <div class="me">${avatar(T.name, 40)}<div><b>${T.name}</b><small>${T.subject}</small><small dir="ltr" class="un">@${T.slug}</small></div></div>
+        <nav aria-label="بخش‌های پنل">
+          ${NAV.map(([k, label, ic]) => h`<button type="button" data-act="nav" data-v="${k}" aria-current="${st.view === k ? "page" : "false"}">${icon(ic)}<span>${label}</span>${k === "inbox" && n ? h`<b class="num">${fa(n)}</b>` : ""}${k === "rooms" && rn ? h`<b class="num">${fa(rn)}</b>` : ""}</button>`)}
+        </nav>
+        <div class="side-foot">
+          <a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe", 15)}صفحه‌ی شاگرد</a>
+          <button class="btn sm ghost" type="button" data-act="logout">${icon("logout", 15)}خروج</button>
+        </div>`;
+    }
+
+    /* ---------- topbar: وضعیت + اعلان‌ها ---------- */
+    function drawTop() {
+      const s = status(T), news = fresh(), np = canNotify();
+      badge(news.length + roomNew());
+      $("top").innerHTML = h`
+        <button class="stt ${s.on ? "" : "off"}" type="button" data-act="quiet" aria-pressed="${!T.quiet}" title="با کلیک عوض می‌شه">
+          <i></i><span><b>${T.quiet ? "پاسخ‌گو نیستم" : "آنلاین"}</b><small>شاگردها می‌بینن: ${s.label}</small></span></button>
+        <div class="bellwrap">
+          <button class="btn icon bell" type="button" data-act="bell" aria-expanded="${st.bell}" aria-label="اعلان‌ها${news.length ? "، " + fa(news.length) + " تازه" : ""}">${icon("bell")}${news.length ? h`<b class="num">${fa(news.length)}</b>` : ""}</button>
+          ${st.bell ? h`<div class="pop card" role="dialog" aria-label="اعلان‌ها">
+            <header><b>تازه‌ها</b>${news.length ? h`<button class="btn sm ghost" type="button" data-act="readAll">همه رو دیدم</button>` : ""}</header>
+            ${news.length ? h`<ul>${news.slice(0, 8).map((m) => h`<li><button type="button" data-act="openMsg" data-id="${m.id}">${avatar(m.name, 34)}<span><b>${m.name}</b><small>${m.thread.length > 1 ? "ادامه‌ی گفت‌وگو" : kinds[m.kind].label}${m.topic ? " · " + m.topic : ""} · ${ago(m.thread[m.thread.length - 1].at)}</small><em>${m.thread[m.thread.length - 1].t || snip(m)}</em></span></button></li>`)}</ul>` : h`<p class="muted nil">خبر تازه‌ای نیست. هر پیام جدید این‌جا و روی زنگوله نشون داده می‌شه.</p>`}
+            <footer>${np === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}اعلان مرورگر رو روشن کن</button>` : np === "granted" ? h`<small class="muted">اعلان مرورگر روشنه: وقتی این صفحه جلوی چشمت نیست هم خبردار می‌شی.</small>` : h`<small class="muted">اعلان مرورگر برای این سایت بسته است.</small>`}</footer>
+          </div>` : ""}
+        </div>`;
+    }
+
+    /* ---------- overview ---------- */
+    function vOverview() {
+      const ms = mine(), now = Date.now(), open = ms.filter(isOpen);
+      const week = ms.filter((m) => { const t = lastT(m); return t && t.at > now - 7 * D; }).length;
+      const rs = ms.map((m) => { const t = m.thread.find((x) => x.f === "t"); return t ? t.at - m.thread[0].at : null; }).filter((x) => x != null);
+      const avg = rs.length ? dur(rs.reduce((a, b) => a + b, 0) / rs.length) : "—";
+      const bars = Array.from({ length: 7 }, (_, i) => {
+        const day = new Date(now - (6 - i) * D), a = new Date(day).setHours(0, 0, 0, 0), b = a + D;
+        return { l: days[day.getDay()], n: ms.filter((m) => m.at >= a && m.at < b).length };
+      });
+      const max = Math.max(1, ...bars.map((b) => b.n));
+      const hot = {};
+      open.filter((m) => m.kind === "q" && m.topic).forEach((m) => { hot[m.topic] = (hot[m.topic] || 0) + 1; });
+      const hots = Object.entries(hot).filter((x) => x[1] > 1).sort((a, b) => b[1] - a[1]);
+      const kc = Object.keys(kinds).map((k) => [k, open.filter((m) => m.kind === k).length]);
+      const stat = (label, val, ic, cls) => h`<div class="card stat ${cls || ""}"><span>${icon(ic)}</span><div><b class="num">${val}</b><small>${label}</small></div></div>`;
+      return h`
+        <header class="head"><div><h1>سلام ${T.name.split(" ")[0]} 👋</h1><p class="muted">${open.length ? fa(open.length) + " پیام منتظر جوابه." : "همه‌ی پیام‌ها جواب داده شده."}</p></div>
+          <button class="btn pri" type="button" data-act="nav" data-v="inbox">${icon("inbox")}برو به گفت‌وگوها</button></header>
+
+        ${T.fresh ? h`<section class="card pad onb">
+          <h2>${icon("check")}حسابت ساخته شد. از این‌جا به بعد سه قدم مونده</h2>
+          <ol>
+            <li><b>۱</b><div><strong>لینک اختصاصی‌ت رو بردار</strong><p>همین لینک پایین. فقط مال توئه و با نام کاربری‌ت ساخته شده.</p></div><button class="btn sm" type="button" data-act="copy">${icon("copy", 14)}کپی لینک</button></li>
+            <li><b>۲</b><div><strong>به شاگردهات بده</strong><p>شاگرد حساب نمی‌خواد. لینک رو باز می‌کنه، اسم و پیامش رو می‌نویسه و می‌فرسته. برای امتحان، خودت یک پیام بفرست.</p></div><a class="btn sm" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("send", 14)}یک پیام آزمایشی بفرست</a></li>
+            <li><b>۳</b><div><strong>همین‌جا جواب بده</strong><p>هر پیام توی «گفت‌وگوها» میاد و زنگوله‌ی بالا خبرت می‌کنه. جوابت توی همون صفحه‌ی شاگرد دیده می‌شه.</p></div><button class="btn sm" type="button" data-act="nav" data-v="inbox">${icon("inbox", 14)}گفت‌وگوها</button></li>
+          </ol>
+          <p class="muted">دفعه‌ی بعد از «ورود» با نام کاربری <b dir="ltr">${T.slug}</b> و رمزت وارد شو.</p>
+          <div class="row"><button class="btn pri sm" type="button" data-act="onbDone">فهمیدم، ببندش</button></div>
+        </section>` : ""}
+
+        ${canNotify() === "default" ? h`<section class="card pad notifbar"><div><b>${icon("bell")}اعلان رو روشن کن</b><p class="muted">تا وقتی این صفحه جلوی چشمت نیست هم با هر پیام تازه خبردار بشی.</p></div><button class="btn pri" type="button" data-act="notif">روشن کن</button></section>` : ""}
+
+        <section class="card linkcard">
+          <div><small>لینک اختصاصی تو</small><b dir="ltr">${location.host + location.pathname.replace(/[^/]*$/, "")}t?id=${T.slug}</b><p>این لینک رو به شاگردهات بده یا هر جا خواستی بذار. هر پیامی که از این‌جا بیاد، مستقیم و دسته‌بندی‌شده می‌رسه به همین پنل.</p></div>
+          <div class="row"><button class="btn lime" type="button" data-act="copy">${icon("copy")}کپی لینک</button><a class="btn" href="t?id=${T.slug}" target="_blank" rel="noopener">${icon("globe")}باز کن</a></div>
+        </section>
+
+        <section class="stats">
+          ${stat("منتظر جواب", fa(open.length), "inbox", "hi")}
+          ${stat("جواب‌های این هفته", fa(week), "check")}
+          ${stat("میانگین زمان پاسخ", avg, "clock")}
+          ${stat("حل‌شده با جواب آماده", fa(T.saved), "zap")}
+        </section>
+
+        <div class="grid2">
+          <section class="card pad">
+            <h2>پیام‌های ۷ روز اخیر</h2>
+            <div class="bars" role="img" aria-label="تعداد پیام‌های هر روز در هفته‌ی اخیر">
+              ${bars.map((b) => h`<div><span class="num">${fa(b.n)}</span><i style="height:${Math.max(4, (b.n / max) * 100)}%"></i><small>${b.l}</small></div>`)}
+            </div>
+          </section>
+        </div>
+
+        <section class="card pad">
+          <h2>${icon("layers")}سوال‌های تکراری</h2>
+          ${hots.length ? h`<p class="muted">چند نفر درباره‌ی یک مبحث پرسیدن. یک‌بار جواب بده، برای همه می‌ره.</p>
+          <ul class="hots">${hots.map(([t, n]) => h`<li><div><b>${t}</b><small>${fa(n)} سوال باز</small></div><button class="btn sm pri" type="button" data-act="goTopic" data-topic="${t}">جواب یک‌جا</button></li>`)}</ul>` : h`<p class="muted">الان مبحث تکراری‌ای توی صندوق نیست.</p>`}
+        </section>`;
+    }
+
+    /* ---------- inbox ---------- */
+    function visible() {
+      const q = st.q.trim();
+      return (st.status === "spam" ? spams() : mine()).filter((m) =>
+        (st.kind === "all" || m.kind === st.kind) &&
+        (st.status === "any" || st.status === "spam" || (st.status === "open" && isOpen(m)) || (st.status === "star" && m.star && m.status !== "archived") || m.status === st.status) &&
+        (!st.topic || m.topic === st.topic) &&
+        (!q || (m.name + " " + m.topic + " " + m.exam + " " + m.score + " " + m.thread.map((x) => x.t).join(" ")).includes(q))
+      ).sort((a, b) => b.at - a.at);
+    }
+    function vInbox() {
+      const open = mine().filter(isOpen);
+      const kchip = (k, label) => h`<button class="chip" type="button" data-act="kind" data-k="${k}" aria-pressed="${st.kind === k}">${label}<b>${fa(k === "all" ? open.length : open.filter((m) => m.kind === k).length)}</b></button>`;
+      const tc = {};
+      open.filter((m) => m.kind === "q" && m.topic).forEach((m) => { tc[m.topic] = (tc[m.topic] || 0) + 1; });
+      const showTopics = st.kind === "q" && st.status === "open" && Object.keys(tc).length;
+      return h`
+        <header class="head"><div><h1>گفت‌وگوها</h1><p class="muted">هر پیامی که از لینک تو فرستاده بشه این‌جاست.</p></div>
+          <label class="search"><span class="sr">جست‌وجو</span>${icon("search", 16)}<input id="ib-q" type="search" placeholder="جست‌وجو در اسم و متن…" value="${st.q}" /></label></header>
+        <div class="filters">
+          <div class="seg" role="group" aria-label="وضعیت">${STATUS.map(([k, l]) => h`<button type="button" data-act="status" data-s="${k}" aria-pressed="${st.status === k}">${l}</button>`)}</div>
+        </div>
+        ${showTopics ? h`<div class="chips topics" role="group" aria-label="مبحث"><small class="muted">مبحث:</small>${Object.entries(tc).sort((a, b) => b[1] - a[1]).map(([t, n]) => h`<button class="chip" type="button" data-act="topic" data-topic="${t}" aria-pressed="${st.topic === t}">${t}<b>${fa(n)}</b></button>`)}</div>` : ""}
+        <div class="ib card ${st.open ? "has-open" : ""}" id="ib"><div class="ib-list" id="ib-list"></div><div class="ib-thread" id="ib-thread"></div></div>`;
+    }
+    function drawList() {
+      const list = visible(), box = $("ib-list");
+      if (!box) return;
+      box.innerHTML = list.length ? h`<ul>${list.map((m) => h`
+        <li><button type="button" class="mrow ${isOpen(m) ? "unread" : ""}" data-act="open" data-id="${m.id}" aria-current="${st.open === m.id}">
+          ${avatar(m.name)}
+          <span class="mm"><span class="l1"><b>${m.name}</b><small class="muted">${ago(m.at)}</small></span>
+          <span class="l2">${snip(m)}</span>
+          <span class="l3">${m.nt ? h`<span class="tag fresh plain">تازه</span>` : ""}<span class="tag ${m.kind}">${m.kind === "q" && m.topic ? m.topic : kinds[m.kind].label}</span>${m.file ? h`<span class="mi">${icon("clip", 13)}</span>` : ""}${m.star ? h`<span class="mi star">${icon("star", 13)}</span>` : ""}${m.pub ? h`<span class="mi">${icon("globe", 13)}</span>` : ""}</span></span>
+        </button></li>`)}</ul>` : h`<div class="empty"><b>چیزی این‌جا نیست</b><span>${!mine().length ? "هنوز کسی پیام نداده. لینکت رو به شاگردها بده؛ پیام‌هاشون همین‌جا میاد." : st.status === "open" ? "هیچ پیامی منتظر جواب نیست." : st.status === "spam" ? "پیام مشکوکی نیست." : "با این فیلتر پیامی پیدا نشد."}</span></div>`;
+    }
+    function drawThread() {
+      const box = $("ib-thread");
+      if (!box) return;
+      const m = st.open && byId(st.open);
+      $("ib").classList.toggle("has-open", !!m);
+      if (!m) { box.innerHTML = h`<div class="empty tall">${icon("inbox", 34)}<b>یک پیام رو انتخاب کن</b><span>سوال‌های هم‌مبحث رو می‌تونی با یک جواب ببندی.</span></div>`; return; }
+      const sim = similar(m);
+      box.innerHTML = h`
+        <header class="th-head">
+          <button class="btn icon ghost back" type="button" data-act="back" aria-label="برگشت به لیست">${icon("back")}</button>
+          ${avatar(m.name, 40)}
+          <div class="who"><b>${m.name}</b><small class="muted">${m.grade} · ${code(m.id)} · ${ago(m.at)}</small></div>
+          <div class="row">
+            <button class="btn icon ghost ${m.star ? "on" : ""}" type="button" data-act="star" aria-pressed="${m.star}" aria-label="ستاره">${icon("star")}</button>
+            <button class="btn icon ghost ${m.status === "archived" ? "on" : ""}" type="button" data-act="archive" aria-pressed="${m.status === "archived"}" aria-label="بایگانی">${icon("archive")}</button>
+          </div>
+        </header>
+        <div class="th-body">
+          ${m.spam ? h`<div class="spambar">${icon("shield", 18)}<span><b>مشکوک علامت خورده</b> چون چند لینک توی متنش هست. تا تأیید نکنی توی صندوق اصلی نمیاد.</span><span class="row"><button class="btn sm" type="button" data-act="unspam">مشکوک نیست</button><button class="btn sm" type="button" data-act="del">${icon("trash", 14)}حذف</button></span></div>` : ""}
+          <div class="chips"><span class="tag ${m.kind}">${kinds[m.kind].label}</span>${m.topic ? h`<span class="tag plain">${m.topic}</span>` : ""}${m.pub ? h`<span class="tag ok">در بانک جواب عمومی</span>` : ""}${m.wall ? h`<span class="tag ok">روی دیوار نتایج</span>` : ""}</div>
+          ${m.kind === "result" ? h`<div class="scorecard"><div><small>${m.exam}</small><b>${m.score}</b></div><button class="btn sm ${m.wall ? "on" : ""}" type="button" data-act="wall" data-id="${m.id}">${icon("trophy", 15)}${m.wall ? "از دیوار بردار" : "بذار روی دیوار نتایج"}</button></div>` : ""}
+          <div class="thread">
+            ${m.thread.map((x, i) => (x.t || (i === 0 && m.file)) ? h`<div class="bub ${x.f}">${x.t}${i === 0 && m.file ? h`<span class="file">${icon("clip", 13)}${m.file}</span>` : ""}<small>${ago(x.at)}</small></div>` : "")}
+          </div>
+        </div>
+        ${m.spam ? "" : m.status === "archived" ? h`<div class="th-foot muted">این پیام بایگانی شده.</div>` : h`
+        <div class="th-foot">
+          <div class="chips quick">${T.quick.map((q, i) => h`<button class="chip" type="button" data-act="quick" data-i="${i}">${q}</button>`)}</div>
+          <textarea id="rp" placeholder="جواب بنویس… (Ctrl+Enter برای ارسال)" aria-label="جواب به ${m.name}"></textarea>
+          <div class="opts">
+            <div class="col">
+              ${sim.length ? h`<label class="check hl"><input type="checkbox" id="rp-all" ${st.bulk ? "checked" : ""} /><span>همین جواب برای <b>${fa(sim.length)} سوال باز دیگه</b>‌ی «${m.topic}» هم بره <small class="muted">(${sim.slice(0, 3).map((x) => x.name).join("، ")}${sim.length > 3 ? "…" : ""})</small></span></label>` : ""}
+              ${m.kind === "q" ? h`<label class="check"><input type="checkbox" id="rp-pub" ${m.pub ? "checked" : ""} /><span>بذار توی بانک جواب عمومی (بدون اسم شاگرد)</span></label>` : ""}
+            </div>
+            <button class="btn pri" type="button" data-act="send">${icon("send", 16)}بفرست</button>
+          </div>
+        </div>`}`;
+    }
+
+    /* ---------- students ---------- */
+    function vStudents() {
+      const g = {};
+      mine().forEach((m) => {
+        const s = g[m.name] || (g[m.name] = { name: m.name, grade: m.grade, n: 0, open: 0, last: 0, score: "" });
+        s.n++; if (isOpen(m)) s.open++; if (m.at > s.last) s.last = m.at;
+        if (m.kind === "result" && !s.score) s.score = m.score;
+      });
+      const list = Object.values(g).sort((a, b) => b.last - a.last);
+      return h`
+        <header class="head"><div><h1>شاگردها</h1><p class="muted">${fa(list.length)} نفر تا حالا از لینک تو پیام دادن.</p></div></header>
+        ${list.length ? h`<div class="card tablewrap"><table>
+          <thead><tr><th>شاگرد</th><th>سطح</th><th>پیام‌ها</th><th>آخرین نتیجه</th><th>آخرین پیام</th><th></th></tr></thead>
+          <tbody>${list.map((s) => h`<tr>
+            <td><span class="cell">${avatar(s.name, 32)}<b>${s.name}</b></span></td><td>${s.grade}</td>
+            <td class="num">${fa(s.n)}${s.open ? h` <span class="tag new plain">${fa(s.open)} باز</span>` : ""}</td>
+            <td>${s.score || h`<span class="muted">—</span>`}</td><td class="muted">${ago(s.last)}</td>
+            <td><button class="btn sm" type="button" data-act="student" data-name="${s.name}">پیام‌ها</button></td></tr>`)}</tbody></table></div>` : h`<div class="card empty"><b>هنوز کسی پیام نداده</b><span>لینکت رو به بچه‌ها بده تا این‌جا پر بشه.</span></div>`}`;
+    }
+
+    /* ---------- wall ---------- */
+    function vWall() {
+      const rs = mine().filter((m) => m.kind === "result"), on = rs.filter((m) => m.wall), off = rs.filter((m) => !m.wall && m.status !== "archived");
+      const card = (m) => h`<div class="card res"><div class="rk">${m.score}</div><b>${m.name}</b><small class="muted">${[m.exam, m.grade].filter(Boolean).join(" · ")}</small>${first(m) ? h`<p>«${first(m)}»</p>` : ""}
+        <button class="btn sm ${m.wall ? "" : "pri"}" type="button" data-act="wall" data-id="${m.id}">${m.wall ? "بردار" : "بذار روی دیوار"}</button></div>`;
+      return h`
+        <header class="head"><div><h1>دیوار نتایج</h1><p class="muted">نتیجه‌هایی که تأیید می‌کنی، توی صفحه‌ی عمومی‌ت نشون داده می‌شن.</p></div></header>
+        <h2 class="sub">روی دیوار <span class="num muted">${fa(on.length)}</span></h2>
+        ${on.length ? h`<div class="wall">${on.map(card)}</div>` : h`<div class="card empty"><b>دیوار خالیه</b><span>از لیست پایین یک نتیجه رو اضافه کن.</span></div>`}
+        ${off.length ? h`<h2 class="sub">منتظر تأیید <span class="num muted">${fa(off.length)}</span></h2><div class="wall">${off.map(card)}</div>` : ""}`;
+    }
+
+    /* ---------- answers ---------- */
+    function vAnswers() {
+      const pub = mine().filter((m) => m.pub && lastT(m));
+      return h`
+        <header class="head"><div><h1>پاسخ‌های آماده</h1><p class="muted">هر چی این‌جا بیشتر باشه، پیام کمتری به صندوقت می‌رسه.</p></div></header>
+        <div class="grid2">
+          <section class="card pad">
+            <h2>پرسش‌های پرتکرار</h2><p class="muted">شاگرد قبل از فرستادن پیام این‌ها رو می‌بینه.</p>
+            <ul class="rows">${T.faq.map((f, i) => h`<li><div><b>${f.q}</b><p>${f.a}</p></div><button class="btn icon ghost sm" type="button" data-act="delFaq" data-i="${i}" aria-label="حذف">${icon("trash", 15)}</button></li>`)}</ul>
+            <form class="add" data-form="faq"><input name="q" placeholder="سوال" aria-label="سوال" required /><textarea name="a" placeholder="جواب" aria-label="جواب" required></textarea><button class="btn" type="submit">${icon("plus", 15)}اضافه کن</button></form>
+          </section>
+          <section class="card pad">
+            <h2>جواب‌های سریع</h2><p class="muted">با یک کلیک توی کادر جواب می‌شینن.</p>
+            <ul class="rows">${T.quick.map((q, i) => h`<li><div><p>${q}</p></div><button class="btn icon ghost sm" type="button" data-act="delQuick" data-i="${i}" aria-label="حذف">${icon("trash", 15)}</button></li>`)}</ul>
+            <form class="add" data-form="quick"><input name="t" placeholder="متن جواب سریع" aria-label="متن جواب سریع" required /><button class="btn" type="submit">${icon("plus", 15)}اضافه کن</button></form>
+          </section>
+        </div>
+        <section class="card pad">
+          <h2>${icon("globe")}بانک جواب عمومی <span class="num muted">${fa(pub.length)}</span></h2>
+          <p class="muted">سوال‌هایی که جوابشون رو عمومی کردی. شاگردها قبل از پرسیدن توی این‌ها می‌گردن.</p>
+          ${pub.length ? h`<ul class="rows">${pub.map((m) => h`<li><div><span class="tag q">${m.topic || kinds[m.kind].label}</span><b>${first(m)}</b><p>${lastT(m).t}</p></div><button class="btn sm" type="button" data-act="unpub" data-id="${m.id}">خصوصی کن</button></li>`)}</ul>` : h`<p class="muted">هنوز جوابی عمومی نشده. موقع جواب دادن به یک سوال، تیک «بانک جواب عمومی» رو بزن.</p>`}
+        </section>`;
+    }
+
+    /* ---------- settings ---------- */
+    function vSettings() {
+      const hrs = (sel) => Array.from({ length: 25 }, (_, i) => h`<option value="${i}" ${i === sel ? "selected" : ""}>${fa(i)}:۰۰</option>`);
+      return h`
+        <header class="head"><div><h1>تنظیمات</h1></div></header>
+        <form class="card pad form" data-form="settings">
+          <h2>پروفایل عمومی</h2>
+          <div class="two"><label>نام نمایشی<input name="name" value="${T.name}" required /></label><label>درس<input name="subject" value="${T.subject}" required /></label></div>
+          <label>معرفی کوتاه<textarea name="bio">${T.bio}</textarea></label>
+          <label>مبحث‌ها <small class="muted">با ویرگول جدا کن. سوال‌ها بر اساس همین‌ها دسته می‌شن.</small><textarea name="topics">${T.topics.join("، ")}</textarea></label>
+          <label>سطح‌ها یا پایه‌ها <small class="muted">با ویرگول جدا کن. شاگرد موقع فرستادن یکی رو انتخاب می‌کنه.</small><input name="levels" value="${(T.levels || []).join("، ")}" /></label>
+          <label>نام کاربری (برای ورود)<input value="${T.slug}" dir="ltr" readonly /></label>
+          <label>لینک اختصاصی (برای شاگردها)<input value="${location.host + location.pathname.replace(/[^/]*$/, "")}t?id=${T.slug}" dir="ltr" readonly /></label>
+          <h2>راهنمای ثبت‌نام</h2>
+          <p class="muted">شاگرد وقتی «ثبت‌نام و پرداخت» رو می‌زنه، نوع دوره رو انتخاب می‌کنه و همین متن رو می‌بینه. فقط اگه سوالش حل نشد پیام می‌فرسته.</p>
+          <label>دوره‌ی آنلاین<textarea name="enOn" rows="5">${CY.enroll(T).on}</textarea></label>
+          <label>دوره‌ی آفلاین<textarea name="enOff" rows="5">${CY.enroll(T).off}</textarea></label>
+          <h2>ساعت پاسخ‌گویی</h2>
+          <div class="two"><label>از ساعت<select name="from">${hrs(T.from)}</select></label><label>تا ساعت<select name="to">${hrs(T.to)}</select></label></div>
+          <label class="check"><input type="checkbox" name="quiet" ${T.quiet ? "checked" : ""} /><span>فعلاً پاسخ‌گو نیستم (به شاگردها گفته می‌شه کِی جواب می‌گیرن)</span></label>
+          <div class="row"><button class="btn pri" type="submit">ذخیره</button></div>
+        </form>
+        <section class="card pad form">
+          <h2>${icon("shield")}امنیت و ضدهرزنامه</h2>
+          <p class="muted">این‌ها روی صفحه‌ی شاگرد فعاله:</p>
+          <ul class="sec">
+            <li>${icon("check", 15)}<span>تله‌ی ربات و حداقل زمان پر کردن فرم</span></li>
+            <li>${icon("check", 15)}<span>سقف ${fa(CY.LIMIT.n)} پیام در ده دقیقه و جلوگیری از پیام تکراری</span></li>
+            <li>${icon("check", 15)}<span>پیام‌های پر از لینک می‌رن توی «مشکوک» <b class="num">${fa(spams().length)}</b></span></li>
+            <li>${icon("check", 15)}<span>فقط عکس یا PDF، تا ۵ مگابایت</span></li>
+          </ul>
+          <p class="muted">رمزت به‌صورت رمزنگاری‌شده روی سرور نگه داشته می‌شه و سقف تعداد پیام همون‌جا هم بررسی می‌شه.</p>
+        </section>
+        <section class="card pad form">
+          <h2>حافظه‌ی این مرورگر</h2><p class="muted">حساب و پیام‌هات روی سرور می‌مونن. بازنشانی فقط حافظه‌ی همین مرورگر رو پاک می‌کنه و از حساب بیرون میای.</p>
+          <div class="row"><button class="btn" type="button" data-act="resetDemo">بازنشانی همه‌ی داده‌ها</button><button class="btn" type="button" data-act="logout">${icon("logout", 15)}خروج از پنل</button></div>
+        </section>`;
+    }
+
+    /* ---------- channels + groups ---------- */
+    function vRooms() {
+      const rooms = myRooms(), r = rooms.find((x) => x.id === st.room) || rooms[0];
+      if (r) { st.room = r.id; if (r.posts.some((p) => p.by === "s" && p.at > (r.seenT || 0))) { r.seenT = Date.now(); persist(); } }
+      const postT = (p) => h`<div class="bub ${p.by === "t" ? "t" : "s"}">${p.by === "t" ? "" : h`<b class="who">${p.name}</b>`}${p.text}${p.file ? h`<span class="file">${icon("clip", 13)}${p.file} · ${p.price ? CY.toman(p.price) : "رایگان"}</span>` : ""}<small>${ago(p.at)} · <button class="lnk" type="button" data-act="delPost" data-id="${p.id}">حذف</button></small></div>`;
+      return h`
+        <header class="head"><div><h1>کانال‌ها و گروه‌ها</h1><p class="muted">توی کانال فقط تو می‌نویسی. توی گروه شاگردها هم با هم حرف می‌زنن. هر دو توی صفحه‌ی شاگردها دیده می‌شن.</p></div></header>
+        <div class="chips">${rooms.map((x) => h`<button class="chip" type="button" data-act="room" data-id="${x.id}" aria-pressed="${r && x.id === r.id}">${icon(x.type === "channel" ? "mega" : "users", 14)}${x.name}</button>`)}</div>
+        ${r ? h`<section class="card roomc">
+          <header class="th-head"><div class="who"><b>${r.name}</b><small class="muted">${r.type === "channel" ? "کانال · فقط تو می‌نویسی" : "گروه · همه می‌نویسن"} · ${fa(r.posts.length)} پیام</small></div><button class="btn sm ghost" type="button" data-act="delRoom">${icon("trash", 14)}حذف</button></header>
+          <div class="th-body"><div class="thread">${r.posts.length ? r.posts.map(postT) : h`<p class="muted">هنوز چیزی ننوشتی. اولین پیام رو از پایین بفرست.</p>`}</div></div>
+          <form class="th-foot" data-form="post">
+            <textarea name="t" placeholder="${r.type === "channel" ? "اطلاعیه یا توضیح فایل رو بنویس…" : "پیامت به گروه…"}" aria-label="متن پیام"></textarea>
+            <div class="opts"><div class="two"><label>فایل (اختیاری)<input type="file" name="f" /></label><label>قیمت به تومان<input name="p" inputmode="numeric" placeholder="خالی یعنی رایگان" /></label></div>
+              <button class="btn pri" type="submit">${icon("send", 16)}بفرست</button></div>
+          </form></section>` : h`<div class="card empty"><b>هنوز کانال یا گروهی نداری</b><span>از فرم پایین یکی بساز.</span></div>`}
+        <form class="card pad form" data-form="room"><h2>${icon("plus")}کانال یا گروه تازه</h2>
+          <div class="two"><label>اسم<input name="n" required maxlength="40" placeholder="مثلاً فایل‌های ترم بهار" /></label><label>نوع<select name="k"><option value="channel">کانال (فقط من می‌نویسم)</option><option value="group">گروه (همه می‌نویسن)</option></select></label></div>
+          <div class="row"><button class="btn" type="submit">بساز</button></div></form>`;
+    }
+
+    /* ---------- draw + actions ---------- */
+    const VIEWS = { rooms: vRooms, overview: vOverview, inbox: vInbox, students: vStudents, wall: vWall, answers: vAnswers, settings: vSettings };
+    function draw() {
+      drawSide(); drawTop();
+      $("main").innerHTML = VIEWS[st.view]();
+      $("main").dataset.view = st.view;
+      if (st.view === "inbox") { drawList(); drawThread(); }
+    }
+    function go(v) { st.view = v; history.replaceState(null, "", "#" + v); draw(); window.scrollTo(0, 0); }
+    function persist() { save(d); }
+    // معلم پیام رو دید: از «تازه» درمیاد و شاگرد «دیده شد» می‌بینه.
+    function seen(m) { if (!m || (!m.nt && m.readAt)) return false; m.nt = false; if (!m.readAt) m.readAt = Date.now(); return true; }
+    function beat() { T.seen = Date.now(); persist(); }
+
+    function sendReply() {
+      const m = byId(st.open), ta = $("rp");
+      if (!m || !ta) return;
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      const all = $("rp-all") && $("rp-all").checked ? similar(m).map((x) => x.id) : [];
+      const pub = $("rp-pub");
+      if (pub) m.pub = pub.checked;
+      T.seen = Date.now();
+      reply(d, [m.id, ...all], text);
+      toast(all.length ? "جواب برای " + fa(all.length + 1) + " نفر فرستاده شد." : "جواب برای " + m.name + " فرستاده شد.");
+      draw();
+    }
+
+    const A = {
+      nav: (b) => go(b.dataset.v),
+      logout: async () => { T.seen = 0; persist(); await CY.flush(); CY.logoutSrv(); d.session = null; save(d); location.href = "start"; },
+      quiet: () => { T.quiet = !T.quiet; T.seen = Date.now(); persist(); draw(); toast(T.quiet ? "به شاگردها گفته می‌شه فعلاً پاسخ‌گو نیستی." : "وضعیتت برای شاگردها شد «آنلاین»."); },
+      bell: () => { st.bell = !st.bell; drawTop(); },
+      readAll: () => { fresh().forEach(seen); persist(); st.bell = false; draw(); },
+      openMsg: (b) => { st.bell = false; st.bulk = false; st.kind = "all"; st.status = "any"; st.topic = ""; st.q = ""; st.open = +b.dataset.id; seen(byId(st.open)); persist(); go("inbox"); },
+      room: (b) => { st.room = b.dataset.id; draw(); },
+      delPost: (b) => { CY.gone("posts", +b.dataset.id); const r = myRooms().find((x) => x.id === st.room); r.posts = r.posts.filter((p) => p.id !== +b.dataset.id); persist(); draw(); },
+      delRoom: () => { if (!confirm("این کانال یا گروه با همه‌ی پیام‌هاش حذف بشه؟")) return; CY.gone("rooms", st.room); d.rooms = d.rooms.filter((x) => x.id !== st.room); st.room = null; persist(); draw(); },
+      notif: () => askNotify(() => { draw(); if (canNotify() === "granted") toast("اعلان مرورگر روشن شد."); }),
+      unspam: () => { const m = byId(st.open); m.spam = false; m.nt = true; persist(); st.status = "open"; toast("به صندوق اصلی برگشت."); draw(); },
+      del: () => { CY.gone("msgs", st.open); d.msgs.splice(d.msgs.indexOf(byId(st.open)), 1); st.open = null; persist(); toast("حذف شد."); draw(); },
+      copy: () => { try { navigator.clipboard.writeText(link()).then(() => toast("لینک کپی شد."), () => toast(link())); } catch (e) { toast(link()); } },
+      kind: (b) => { st.kind = b.dataset.k; st.topic = ""; st.open = null; if (b.dataset.go) { st.status = "open"; st.q = ""; go("inbox"); } else draw(); },
+      status: (b) => { st.status = b.dataset.s; st.topic = ""; st.open = null; draw(); },
+      topic: (b) => { st.topic = st.topic === b.dataset.topic ? "" : b.dataset.topic; st.open = null; draw(); },
+      goTopic: (b) => { st.kind = "q"; st.status = "open"; st.q = ""; st.topic = b.dataset.topic; const f = visible()[0]; st.open = f ? f.id : null; st.bulk = true; go("inbox"); },
+      open: (b) => { st.open = +b.dataset.id; st.bulk = !!st.topic; if (seen(byId(st.open))) { persist(); drawTop(); } drawList(); drawThread(); const ta = $("rp"); if (ta && matchMedia("(min-width:900px)").matches) ta.focus(); },
+      back: () => { st.open = null; drawList(); drawThread(); },
+      star: () => { const m = byId(st.open); m.star = !m.star; persist(); drawList(); drawThread(); },
+      archive: () => { const m = byId(st.open); m.status = m.status === "archived" ? (lastT(m) && m.thread[m.thread.length - 1].f === "t" ? "answered" : "new") : "archived"; persist(); toast(m.status === "archived" ? "بایگانی شد." : "از بایگانی برگشت."); draw(); },
+      quick: (b) => { const ta = $("rp"); ta.value = T.quick[+b.dataset.i]; ta.focus(); },
+      send: sendReply,
+      wall: (b) => { const m = byId(b.dataset.id); m.wall = !m.wall; persist(); toast(m.wall ? "روی دیوار نتایج رفت." : "از دیوار نتایج برداشته شد."); draw(); },
+      unpub: (b) => { byId(b.dataset.id).pub = false; persist(); draw(); },
+      student: (b) => { st.kind = "all"; st.status = "any"; st.topic = ""; st.q = b.dataset.name; st.open = null; go("inbox"); },
+      delFaq: (b) => { T.faq.splice(+b.dataset.i, 1); persist(); draw(); },
+      delQuick: (b) => { T.quick.splice(+b.dataset.i, 1); persist(); draw(); },
+      onbDone: () => { T.fresh = false; persist(); draw(); },
+      resetDemo: () => { reset(); location.href = "start"; }
+    };
+    const en = (s) => String(s).replace(/[۰-۹]/g, (c) => "۰۱۲۳۴۵۶۷۸۹".indexOf(c));
+    const F = {
+      post: (f) => {
+        const text = f.t.value.trim(), file = f.f.files[0];
+        if (!text && !file) return f.t.focus();
+        CY.post(d, st.room, { by: "t", name: T.name, text, file: file ? file.name : "", price: file ? parseInt(en(f.p.value).replace(/\D/g, ""), 10) || 0 : 0 });
+        draw(); toast("فرستاده شد.");
+      },
+      room: (f) => { const n = f.n.value.trim(); if (!n) return; st.room = CY.mkRoom(d, T.id, f.k.value, n).id; draw(); toast("ساخته شد."); },
+      faq: (f) => { T.faq.push({ q: f.q.value.trim(), a: f.a.value.trim() }); persist(); draw(); toast("اضافه شد."); },
+      quick: (f) => { T.quick.push(f.t.value.trim()); persist(); draw(); toast("اضافه شد."); },
+      settings: (f) => {
+        T.name = f.name.value.trim() || T.name; T.subject = f.subject.value.trim() || T.subject; T.bio = f.bio.value.trim();
+        T.topics = f.topics.value.split(/[،,\n]+/).map((x) => x.trim()).filter(Boolean);
+        T.levels = f.levels.value.split(/[،,\n]+/).map((x) => x.trim()).filter(Boolean);
+        T.enroll = { on: f.enOn.value.trim() || CY.enroll({}).on, off: f.enOff.value.trim() || CY.enroll({}).off };
+        T.from = +f.from.value; T.to = Math.max(+f.to.value, T.from + 1); T.quiet = f.quiet.checked;
+        persist(); draw(); toast("ذخیره شد.");
+      }
+    };
+
+    if (T) {
+      document.addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && A[b.dataset.act]) A[b.dataset.act](b); });
+      document.addEventListener("submit", (e) => { const k = e.target.dataset.form; if (!k) return; e.preventDefault(); F[k](e.target); });
+      document.addEventListener("input", (e) => { if (e.target.id === "ib-q") { st.q = e.target.value; st.open = null; drawList(); drawThread(); } });
+      document.addEventListener("keydown", (e) => { if (e.target.id === "rp" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReply(); });
+      window.addEventListener("storage", () => {
+        const had = new Set(fresh().map((m) => m.id + ":" + m.thread.length)), rn0 = roomNew();
+        d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) { Object.assign(T, t); d.teachers[d.teachers.indexOf(t)] = T; }
+        const got = fresh().filter((m) => !had.has(m.id + ":" + m.thread.length));
+        if (got.length) { const m = got[0], txt = got.length > 1 ? fa(got.length) + " پیام تازه رسید." : "پیام تازه از " + m.name; toast(txt); ping(txt, m.thread[m.thread.length - 1].t || snip(m)); }
+        if (roomNew() > rn0) { toast("پیام تازه توی گروه."); ping("پیام تازه توی گروه", T.name); }
+        const busy = st.view === "rooms" && document.querySelector("[data-form=post] textarea") && document.querySelector("[data-form=post] textarea").value;
+        if (busy) { drawSide(); drawTop(); }
+        else if (st.view === "inbox") { drawSide(); drawTop(); drawList(); if (st.open && !byId(st.open)) { st.open = null; } if (!$("rp") || !$("rp").value) drawThread(); } else draw();
+      });
+      document.addEventListener("click", (e) => { if (st.bell && !e.target.closest(".bellwrap")) { st.bell = false; drawTop(); } });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && st.bell) { st.bell = false; drawTop(); } });
+      beat(); setInterval(beat, 6e4);
+      window.addEventListener("pagehide", () => { T.seen = 0; persist(); });
+      draw();
+    }
+  </script>   </body></html>

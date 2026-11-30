@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>پیام بده، کلاس‌یار</title><meta name="description" content="سوال، نتیجه یا درخواست ثبت‌نامت رو از همین صفحه بفرست؛ اسم گیرنده بالای صفحه نوشته شده."><meta name="theme-color" content="#0d0b14"><link rel="icon" href="/classyar/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/classyar/_astro/index.vNfpqmv5.css">
+<link rel="stylesheet" href="/classyar/_astro/t.CPiafkK3.css"></head> <body class="tp">  <div id="root"></div> <footer class="tp-foot"><a class="logo" href="./"><i></i><span>کلاس‌یار</span></a><span>می‌خوای پیام بگیری؟ <a href="start">حساب خودت رو بساز</a></span></footer> <script src="store.js"></script> <script type="module">
+    await CY.bootPage(new URLSearchParams(location.search).get("id"));
+    const { fa, h, icon, kinds, grades, send, first, lastT, away, status, guard, ping, askNotify, canNotify, badge, ago, code, avatar, words, toast } = CY;
+    let d = CY.db();
+    const slug = new URLSearchParams(location.search).get("id");
+    const T = d.teachers.find((t) => t.slug === slug);
+    const $ = (id) => document.getElementById(id);
+    const st = { tab: "new", kind: "other", sent: null, saved: {}, t0: Date.now(), hot: [], mode: "on", ask: false };
+    const unread = () => myMsgs().filter((m) => m.ns);
+    const state = (m) => (m.status !== "new" ? ["ok", "جواب داده شد"] : m.readAt ? ["seen", "دیده شد"] : ["new", "در صف"]);
+    const myMsgs = () => d.msgs.filter((m) => m.tid === T.id && m.me).sort((a, b) => b.at - a.at);
+    const bank = () => d.msgs.filter((m) => m.tid === T.id && m.pub && lastT(m));
+    const wallList = () => d.msgs.filter((m) => m.tid === T.id && m.wall);
+
+    const COPY = {
+      q: { text: "سوالت رو بنویس", ph: "هر چی دقیق‌تر بنویسی، جواب بهتری می‌گیری.", file: "عکس سوال (اختیاری)" },
+      result: { text: "اگه حرفی داری بنویس (اختیاری)", ph: "", file: "عکس یا PDF کارنامه" },
+      pay: { text: "درخواستت رو بنویس", ph: "", file: "رسید پرداخت (اختیاری)" },
+      other: { text: "پیامت رو بنویس", ph: "", file: "پیوست (اختیاری)" }
+    };
+
+    function directory() {
+      $("root").innerHTML = h`<main class="tp-main"><section class="card pad"><h1>به کی پیام می‌دی؟</h1>${slug ? h`<p class="awaybar">${icon("clock", 16)}${CY.sync.down ? "الان به سرور وصل نمی‌شم. اینترنتت رو چک کن و صفحه رو دوباره باز کن." : "صفحه‌ای با نشانی «" + slug + "» پیدا نشد. لینک رو دوباره از فرستنده‌اش بگیر."}</p>` : ""}<p class="muted">معمولاً گیرنده لینک خودش رو بهت می‌ده و مستقیم وارد صفحه‌اش می‌شی. صفحه‌هایی که روی این دستگاه هستن این‌هان؛ اون‌هایی که «نمونه» خوردن ساختگی‌ان.</p>
+        <ul class="dir">${d.teachers.map((t) => h`<li><a href="t?id=${t.slug}">${avatar(t.name, 44)}<span><b>${t.name}</b><small>${t.subject}${t.pass ? "" : " · نمونه"}</small></span>${icon("back")}</a></li>`)}</ul></section></main>`;
+    }
+
+    function suggest() {
+      const box = $("sg");
+      if (!box) return;
+      const text = $("f-text").value, topic = st.kind === "q" && $("f-topic") ? $("f-topic").value : "";
+      const w = words(text);
+      const pool = [
+        ...bank().map((m) => ({ q: first(m), a: lastT(m).t, topic: m.topic, src: "جواب به یک سوال مشابه" })),
+        ...T.faq.map((f) => ({ q: f.q, a: f.a, topic: "", src: "پرسش پرتکرار" }))
+      ];
+      let hits = pool.map((p) => ({ p, s: w.filter((x) => (p.q + " " + p.a).includes(x)).length + (topic && p.topic === topic ? 1 : 0) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).map((x) => x.p);
+      if (!hits.length && st.kind !== "q" && st.kind !== "result") hits = T.faq.slice(0, 3).map((f) => ({ q: f.q, a: f.a, src: "پرسش پرتکرار" }));
+      if (st.kind === "result") hits = [];
+      box.hidden = !hits.length;
+      box.innerHTML = hits.length ? h`<b>${icon("zap", 16)}شاید جوابت همین‌جا باشه</b>
+        ${hits.map((x) => h`<details><summary>${x.q}</summary><p>${x.a}</p><div class="row"><small class="muted">${x.src}</small><button class="btn sm" type="button" data-act="solved">${icon("check", 14)}جوابمو گرفتم</button></div></details>`)}` : "";
+    }
+
+    function vNew() {
+      if (st.sent) {
+        const a = away(T);
+        return h`<section class="card done" tabindex="-1" id="done"><span class="okic">${icon("check", 26)}</span><h2>رفت توی صندوق ${T.name}</h2>
+          <p class="muted">فقط ${T.name} این پیام رو می‌بینه و خودش جواب می‌ده.</p>
+          ${a ? h`<p class="muted">${a}</p>` : ""}
+          <p class="where">${icon("bell", 15)}<span>جواب ${T.name} همین‌جا توی «پیام‌های من» میاد. با همین گوشی و همین مرورگر برگرد تا ببینیش.</span></p>
+          ${canNotify() === "default" ? h`<button class="btn sm" type="button" data-act="notif">${icon("bell", 14)}وقتی جواب اومد خبرم کن</button>` : ""}
+          <div class="row"><button class="btn pri" type="button" data-act="tab" data-t="mine">پیام‌های من</button><button class="btn" type="button" data-act="again">یه پیام دیگه</button></div>
+          <p class="peek" ${T.srv ? "hidden" : ""}>${T.pass ? h`نسخه‌ی آزمایشی: این پیام فقط وقتی دیده می‌شه که ${T.name} روی همین مرورگر <a href="start#login">وارد پنلش</a> بشه. از یک دستگاه دیگه هنوز به دستش نمی‌رسه.` : h`این صفحه نمونه‌ست و کسی پشتش نیست، پس جوابی نمیاد. برای دیدن طرف گیرنده، از <a href="start#login">ورود</a> همین حساب نمونه رو باز کن؛ پیامت بالای «گفت‌وگوها» نشسته.`}</p></section>`;
+      }
+      const s = st.saved;
+      return h`<form class="card compose" id="f" novalidate>
+        <label>اسمت<input id="f-name" autocomplete="name" maxlength="60" value="${s.name || ""}" /><small class="muted">حساب و رمز لازم نیست؛ ${T.name} تو رو با همین اسم می‌شناسه.</small></label>
+        <label>پیامت<textarea id="f-text" maxlength="${CY.LIMIT.text}" placeholder="هر چی می‌خوای به ${T.name} بگی همین‌جا بنویس."></textarea></label>
+        <div class="hp" aria-hidden="true"><label>این خانه رو خالی بذار<input id="f-web" tabindex="-1" autocomplete="off" /></label></div>
+        <p class="err" id="err" role="alert"></p>
+        <button class="btn pri lg" type="submit">${icon("send", 18)}بفرست برای ${T.name}</button>
+      </form>`;
+    }
+    function vMine() {
+      const list = myMsgs();
+      if (!list.length) return h`<div class="card empty"><b>هنوز چیزی نفرستادی</b><span>جواب پیام‌هات همین‌جا میاد.</span></div>`;
+      return h`<ul class="mine">${list.map((m) => h`<li class="card ${st.hot.includes(m.id) ? "hot" : ""}">
+        <div class="top"><span class="tag ${state(m)[0]}">${state(m)[1]}</span>${st.hot.includes(m.id) ? h`<span class="tag fresh plain">جواب تازه</span>` : ""}</div>
+        ${m.kind === "result" ? h`<p class="sc"><b>${m.score}</b> · ${m.exam}</p>` : ""}
+        <div class="thread">${m.thread.map((x, i) => (x.t || (i === 0 && m.file)) ? h`<div class="bub ${x.f === "s" ? "t" : "s"}">${x.t}${i === 0 && m.file ? h`<span class="file">${icon("clip", 13)}${m.file}</span>` : ""}<small>${x.f === "t" ? T.name + " · " : ""}${ago(x.at)}</small></div>` : "")}</div>
+        ${lastT(m) ? h`<form class="follow" data-id="${m.id}"><input name="t" placeholder="ادامه‌ی همین گفت‌وگو…" aria-label="ادامه‌ی گفت‌وگو" /><button class="btn icon pri" type="submit" aria-label="بفرست">${icon("send", 16)}</button></form>` : ""}
+      </li>`)}</ul>`;
+    }
+    function vBank() {
+      const list = bank();
+      return h`<label class="search card"><span class="sr">جست‌وجو</span>${icon("search", 16)}<input id="bq" type="search" placeholder="توی سوال‌های جواب‌داده‌شده بگرد…" /></label>
+        <div id="bl">${bankList(list)}</div>
+        <section class="card pad"><h2>پرسش‌های پرتکرار</h2>${T.faq.map((f) => h`<details class="qa"><summary>${f.q}</summary><p>${f.a}</p></details>`)}</section>`;
+    }
+    const bankList = (list) => list.length ? h`<ul class="bank">${list.map((m) => h`<li class="card"><span class="tag q">${m.topic || "سوال درسی"}</span><b>${first(m)}</b><p>${lastT(m).t}</p></li>`)}</ul>` : h`<div class="card empty"><b>چیزی پیدا نشد</b><span>سوالت رو از بخش «پیام جدید» بپرس.</span></div>`;
+    function vWall() {
+      const list = wallList();
+      return list.length ? h`<div class="wall">${list.map((m) => h`<div class="card res"><div class="rk">${m.score}</div><b>${m.name}</b><small class="muted">${[m.exam, m.grade].filter(Boolean).join(" · ")}</small>${first(m) ? h`<p>«${first(m)}»</p>` : ""}</div>`)}</div>` : h`<div class="card empty"><b>هنوز نتیجه‌ای این‌جا نیست</b></div>`;
+    }
+
+    // کانال (فقط معلم می‌نویسه) و گروه (همه می‌نویسن)
+    const fileV = (p) => { const got = !p.price || d.bought.includes(p.id); return h`<span class="fcard"><span class="file">${icon("clip", 13)}${p.file}</span><b>${p.price ? CY.toman(p.price) : "رایگان"}</b><button class="btn sm ${got ? "" : "pri"}" type="button" data-act="${got ? "getfile" : "buy"}" data-id="${p.id}">${got ? "دریافت فایل" : "خرید"}</button></span>`; };
+    const postV = (p) => { const own = p.by === "s" && p.me; return h`<div class="bub ${own ? "t" : "s"}">${own ? "" : h`<b class="who ${p.by === "t" ? "tch" : ""}">${p.name}${p.by === "t" ? " · صاحب صفحه" : ""}</b>`}${p.text}${p.file ? fileV(p) : ""}<small>${ago(p.at)}</small></div>`; };
+    function vRooms() {
+      const rooms = d.rooms.filter((r) => r.tid === T.id);
+      if (!rooms.length) return h`<div class="card empty"><b>هنوز کانال یا گروهی ساخته نشده</b></div>`;
+      const r = rooms.find((x) => x.id === st.room) || rooms[0]; st.room = r.id;
+      return h`<div class="chips rooms">${rooms.map((x) => h`<button class="chip" type="button" data-act="room" data-id="${x.id}" aria-pressed="${x.id === r.id}">${icon(x.type === "channel" ? "mega" : "users", 14)}${x.name}</button>`)}</div>
+        <section class="card room"><p class="rinfo">${r.type === "channel" ? "کانال: فقط " + T.name + " می‌نویسه. اطلاعیه‌ها و فایل‌ها این‌جاست." : "گروه: همه‌ی اعضا و " + T.name + " با هم حرف می‌زنن."}</p>
+          <div class="thread feed">${r.posts.length ? r.posts.map(postV) : h`<p class="muted">هنوز چیزی این‌جا نیست.</p>`}</div>
+          ${r.type === "group" ? h`<form class="gform" id="gf"><input id="g-name" placeholder="اسمت" aria-label="اسمت" maxlength="40" value="${st.saved.name || ""}" /><div class="follow"><input id="g-text" placeholder="پیامت به گروه…" aria-label="پیام به گروه" maxlength="500" /><button class="btn icon pri" type="submit" aria-label="بفرست">${icon("send", 16)}</button></div></form>` : ""}
+        </section>`;
+    }
+
+    function chrome() {
+      const s = status(T), n = unread().length;
+      badge(n);
+      const TABS = [["new", "پیام جدید"], ["mine", "پیام‌های من"], ["rooms", "کانال و گروه"]];
+      $("pill").className = "pill " + (s.on ? (s.live ? "live" : "") : "off");
+      $("pill").innerHTML = h`<i></i>${s.label}`;
+      $("tabs").innerHTML = h`${TABS.map(([k, l]) => h`<button type="button" role="tab" data-act="tab" data-t="${k}" aria-selected="${st.tab === k}">${l}${k === "mine" && n ? h`<b class="nb num" aria-label="${fa(n)} جواب تازه">${fa(n)}</b>` : ""}</button>`)}`;
+      const nb = $("newbar");
+      if (nb) { nb.hidden = !(n && st.tab !== "mine"); nb.innerHTML = n ? h`${icon("bell", 16)}<span>${T.name} به ${n > 1 ? fa(n) + " پیامت" : "پیامت"} جواب داده.</span><button class="btn sm pri" type="button" data-act="tab" data-t="mine">ببین</button>` : ""; }
+    }
+    function draw() {
+      const a = away(T);
+      const V = { new: vNew, mine: vMine, bank: vBank, wall: vWall, rooms: vRooms };
+      if (st.tab === "mine") {
+        // جواب‌های تازه همین یک‌بار برجسته می‌شن و بعد «دیده‌شده» حساب می‌شن.
+        const u = unread();
+        if (u.length) { st.hot = u.map((m) => m.id); d = CY.db(); d.msgs.forEach((m) => { if (st.hot.includes(m.id)) m.ns = false; }); CY.save(d); }
+      } else st.hot = [];
+      $("root").innerHTML = h`
+        <header class="tp-hero"><div class="tp-in">
+          ${avatar(T.name, 72)}
+          <div><h1>${T.name}</h1><p class="sub">${T.subject}</p><p class="bio">${T.bio}</p>
+            <span class="pill" id="pill"></span></div>
+        </div></header>
+        <main class="tp-main">
+          <div class="tabs" role="tablist" id="tabs"></div>
+          <p class="newbar" id="newbar" role="status" hidden></p>
+          ${st.tab === "new" && !st.sent ? h`<p class="tobar">${icon("user", 16)}<span>گیرنده: <b>${T.name}</b>. پیامت فقط به صندوق ${T.name} می‌ره و خودش جواب می‌ده.${T.pass ? "" : " این صفحه نمونه‌ست و کسی پشتش نیست."}</span></p>` : ""}
+          ${a && st.tab === "new" && !st.sent ? h`<p class="awaybar">${icon("clock", 16)}${a}</p>` : ""}
+          ${V[st.tab]()}
+        </main>`;
+      chrome();
+      suggest();
+    }
+
+    function submit(f) {
+      const v = (id) => ($(id) ? $(id).value.trim() : "");
+      const fail = (msg, id) => { $("err").textContent = msg; $(id).focus(); };
+      if (!v("f-name")) return fail("اسمت رو بنویس.", "f-name");
+      if (!v("f-text")) return fail("متن پیام خالیه.", "f-text");
+      st.saved = { name: v("f-name") };
+      d = CY.db();
+      const g = guard(d, T.id, { text: v("f-text"), trap: v("f-web"), t0: st.t0 });
+      if (g.stop) { $("err").textContent = g.stop; return; }
+      st.sent = send(d, T.id, { spam: !!g.spam, kind: "other", name: v("f-name"), grade: "", text: v("f-text") });
+      draw(); $("done").focus();
+    }
+
+    document.querySelectorAll(".logo i").forEach((i) => { i.innerHTML = icon("inbox", 13); });
+    if (!T) directory();
+    else {
+      document.title = T.name + "، " + T.subject;
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]"); if (!b) return;
+        const a = b.dataset.act;
+        if (a === "room") { st.room = b.dataset.id; draw(); }
+        else if (a === "buy") { d = CY.db(); d.bought.push(+b.dataset.id); CY.save(d); draw(); toast("خرید ثبت شد. پرداخت واقعی هنوز وصل نیست."); }
+        else if (a === "getfile") toast("بارگذاری فایل هنوز وصل نیست.");
+        else if (a === "tab") { st.tab = b.dataset.t; st.sent = null; draw(); }
+        else if (a === "again") { st.sent = null; st.ask = false; st.t0 = Date.now(); draw(); }
+        else if (a === "ask" || a === "guide") { st.ask = a === "ask"; draw(); if (st.ask) $("f-name").focus(); }
+        else if (a === "enrolled") { d = CY.db(); d.teachers.find((x) => x.id === T.id).saved++; CY.save(d); toast("عالیه! اگه سوالی موند، «هنوز سوال دارم» رو بزن."); }
+        else if (a === "notif") askNotify(() => { draw(); if (canNotify() === "granted") toast("باشه، وقتی جواب اومد خبرت می‌کنم."); });
+        else if (a === "solved") { d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); t.saved++; CY.save(d); toast("عالیه! اگه باز هم سوالی بود همین‌جا بپرس."); $("f-text").value = ""; suggest(); }
+      });
+      document.addEventListener("change", (e) => {
+        if (e.target.name === "mode") { st.mode = e.target.value; draw(); document.querySelector("input[name=mode]:checked").focus(); }
+        else if (e.target.id === "e-grade") { st.saved.grade = e.target.value; draw(); $("e-grade").focus(); }
+        else if (e.target.name === "kind") { st.saved = { name: $("f-name") ? $("f-name").value : st.saved.name, grade: ($("f-grade") || $("e-grade")).value }; st.kind = e.target.value; st.ask = false; draw(); document.querySelector('input[name=kind]:checked').focus(); }
+        else if (e.target.id === "f-topic") suggest();
+      });
+      let tm;
+      document.addEventListener("input", (e) => {
+        if (e.target.id === "f-text") { clearTimeout(tm); tm = setTimeout(suggest, 200); }
+        else if (e.target.id === "bq") { const q = e.target.value.trim(); $("bl").innerHTML = bankList(bank().filter((m) => !q || (first(m) + " " + lastT(m).t + " " + m.topic).includes(q))); }
+      });
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (e.target.id === "f") return submit(e.target);
+        if (e.target.id === "gf") {
+          const name = $("g-name").value.trim(), text = $("g-text").value.trim();
+          if (!name) return $("g-name").focus();
+          if (!text) return $("g-text").focus();
+          st.saved.name = name; d = CY.db();
+          CY.post(d, st.room, { by: "s", name, text, me: true }); draw(); $("g-text").focus(); return;
+        }
+        if (e.target.classList.contains("follow")) {
+          const text = e.target.t.value.trim(); if (!text) return;
+          d = CY.db(); const m = d.msgs.find((x) => x.id === +e.target.dataset.id);
+          m.thread.push({ f: "s", t: text.slice(0, CY.LIMIT.text), at: Date.now() }); m.status = "new"; m.nt = true; m.readAt = 0; CY.save(d); draw(); toast("فرستاده شد.");
+        }
+      });
+      window.addEventListener("storage", () => {
+        const had = new Set(unread().map((m) => m.id + ":" + m.thread.length));
+        d = CY.db(); const t = d.teachers.find((x) => x.id === T.id); if (t) Object.assign(T, t);
+        const got = unread().filter((m) => !had.has(m.id + ":" + m.thread.length));
+        if (got.length) { const txt = T.name + " جواب داد."; toast(txt); ping(txt, lastT(got[0]).t); }
+        // فرمِ در حال نوشتن دست نمی‌خوره؛ فقط وضعیت و نشان‌ها تازه می‌شن.
+        const typing = st.tab === "mine" && document.activeElement && document.activeElement.name === "t" && document.activeElement.value;
+        if ((st.tab === "new" && !st.sent && !(st.kind === "pay" && !st.ask)) || st.tab === "bank" || typing || (st.tab === "rooms" && $("g-text") && $("g-text").value)) chrome(); else draw();
+      });
+      setInterval(chrome, 3e4);
+      draw();
+    }
+  </script>   </body></html>
