@@ -1,0 +1,3 @@
+<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|create-teacher\.php)$">
+  Require all denied
+</FilesMatch>

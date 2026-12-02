@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>کلاس‌یار</title>
+<meta name="description" content="کلاس تعطیل شد؟ درس تعطیل نمی‌شه. درس سبک، تمرین، سوال و جواب و درخواست کمک، یه‌جا.">
+<meta name="theme-color" content="#2e1065">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="boot" class="boot" aria-live="polite">در حال باز شدن…</div>
+
+<!-- ===== صفحه‌ی اول + ورود ===== -->
+<div id="landing" hidden>
+  <header class="top"><div class="wrap topin"><span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span></div></header>
+  <section class="hero"><div class="wrap herogrid">
+    <div class="herotxt">
+      <p class="eyebrow">کلاس سبک</p>
+      <h1>کلاس تعطیل شد؟ درس تعطیل نمی‌شه.</h1>
+      <p class="lead">معلم درس و تمرین رو یه‌جا می‌ذاره، با یه نسخه‌ی سبک که حجمش کمه. بچه‌ها همون‌جا می‌خونن و سوال می‌پرسن، و سوال‌ها تو دایرکت و گروه گم نمی‌شه.</p>
+      <ul class="pills"><li>حجم هر فایل معلومه</li><li>تعطیلی؟ تمرین همون‌جاست</li><li>درخواست کمک فقط پیش معلمه</li></ul>
+    </div>
+    <div class="logincard card" id="loginCard">
+      <div class="seg" role="tablist" aria-label="نقش">
+        <button type="button" role="tab" id="tabStudent" aria-selected="true">دانش‌آموز</button>
+        <button type="button" role="tab" id="tabTeacher" aria-selected="false">معلم</button>
+      </div>
+      <form id="fStudent" class="form" novalidate>
+        <h2 id="sTitle">ورود دانش‌آموز</h2>
+        <label class="f">کد کلاس<input id="sCode" autocomplete="off" autocapitalize="characters" maxlength="12" dir="ltr" placeholder="مثلاً QNVVR6"><small id="sClass" class="hint">کد رو از معلمت بگیر.</small></label>
+        <label class="f">اسم (لازم نیست اسم واقعی باشه)<input id="sNick" autocomplete="username" maxlength="20"></label>
+        <label class="f">رمز<input id="sPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"><small id="sPassHint" class="hint" hidden>حداقل ۶ حرف. جایی یادداشتش کن؛ اگه یادت رفت معلم می‌تونه رمزت رو عوض کنه.</small></label>
+        <p class="msg" id="sMsg" role="alert"></p>
+        <button class="btn" id="sGo" type="submit">ورود</button>
+        <button class="link" id="sSwap" type="button">اولین باره؟ حساب بساز</button>
+      </form>
+      <form id="fTeacher" class="form" novalidate hidden>
+        <h2 id="tTitle">ورود معلم</h2>
+        <label class="f">نام کاربری<input id="tUser" autocomplete="username" maxlength="30" dir="ltr"></label>
+        <label class="f">رمز<input id="tPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"></label>
+        <div id="tNew" hidden>
+          <label class="f">اسم کلاس<input id="tClass" maxlength="60" placeholder="مثلاً ریاضی دوازدهم"></label>
+          <label class="f">کلید دعوت<input id="tInvite" maxlength="100" dir="ltr" autocomplete="off"><small class="hint">این کلید رو سازنده‌ی سایت بهت می‌ده.</small></label>
+        </div>
+        <p class="msg" id="tMsg" role="alert"></p>
+        <button class="btn" id="tGo" type="submit">ورود</button>
+        <button class="link" id="tSwap" type="button">معلم جدید؟ ثبت‌نام</button>
+      </form>
+    </div>
+  </div></section>
+
+  <section class="sec"><div class="wrap">
+    <p class="kick">مشکل</p><h2 class="sh">چیزایی که الان اذیت می‌کنه</h2>
+    <div class="g3">
+      <div class="fc"><h3>کلاس تعطیل می‌شه</h3><p>بچه‌ها جا می‌مونن و معلم باید دوباره همه‌چیز رو تو گروه‌ها بفرسته.</p></div>
+      <div class="fc"><h3>ویدیو همون‌جا می‌مونه</h3><p>ویدیوی کلاس تو پلتفرم خودش می‌مونه. اینجا فقط لینکش هست، به‌علاوه‌ی جزوه و صوت سبک که با دیتای کم باز می‌شه.</p></div>
+      <div class="fc"><h3>سوال‌ها گم می‌شن</h3><p>سوال می‌ره تو دایرکت و گروه و جوابش گم می‌شه. اینجا همه‌چیز یه‌جاست.</p></div>
+    </div>
+  </div></section>
+  <section class="sec alt"><div class="wrap">
+    <p class="kick">چطوری کار می‌کنه</p><h2 class="sh">سه قدم، بدون آموزش</h2>
+    <ol class="steps">
+      <li><b>۱</b><div><h3>معلم درس رو می‌ذاره</h3><p>اسم درس، جزوه و صوت سبک (با حجمشون)، و لینک ویدیو از جایی که کلاس برگزار می‌شه.</p></div></li>
+      <li><b>۲</b><div><h3>بچه‌ها می‌خونن و می‌پرسن</h3><p>با کد کلاس وارد می‌شن، نسخه‌ی سبک رو می‌گیرن و سوالشون رو با نوشته، عکس یا صدا می‌پرسن.</p></div></li>
+      <li><b>۳</b><div><h3>معلم یه‌جا جواب می‌ده</h3><p>سوال‌ها و جزوه‌های پیشنهادی اول معلم می‌بینه و تأیید می‌کنه، بعد برای همه می‌ذاره.</p></div></li>
+    </ol>
+  </div></section>
+  <section class="sec"><div class="wrap">
+    <p class="kick">امنیت بچه‌ها</p><h2 class="sh">عمداً این چیزا رو نداره</h2>
+    <div class="g3">
+      <div class="fc"><h3>چت بین بچه‌ها</h3><p>هیچ پیام خصوصی بین دانش‌آموزها نیست.</p></div>
+      <div class="fc"><h3>اسم و شماره‌ی واقعی</h3><p>بچه‌ها با یه اسم مستعار وارد می‌شن و کسی اسمشون رو نمی‌بینه.</p></div>
+      <div class="fc"><h3>پرداخت و آگهی</h3><p>سایت پولی نگه نمی‌داره و تبلیغ نداره.</p></div>
+    </div>
+  </div></section>
+  <footer class="foot"><div class="wrap">کلاس‌یار</div></footer>
+</div>
+
+<!-- ===== برنامه ===== -->
+<div id="app" hidden>
+  <aside class="side" id="side">
+    <div class="sidehead"><span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span></div>
+    <nav id="nav" aria-label="بخش‌ها"></nav>
+    <div class="sidefoot"><div class="who" id="who"></div><button class="link" id="pwBtn" type="button">تغییر رمز</button><button class="link" id="outBtn" type="button">خروج</button></div>
+  </aside>
+  <div class="mainarea">
+    <header class="apptop"><div><b id="clsName"></b><small id="roleChip"></small></div><div class="acts"><button class="btn sm ghost" id="pwBtn2" type="button">تغییر رمز</button><button class="btn sm ghost" id="outBtn2" type="button">خروج</button></div></header>
+    <main id="main" class="main" aria-live="polite"></main>
+  </div>
+  <nav class="bottom" id="bottom" aria-label="بخش‌ها"></nav>
+</div>
+
+<dialog id="dlg" class="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div><div class="acts"><button class="btn sm" value="ok" id="dlgOk">باشه</button><button class="btn sm ghost" value="cancel">بی‌خیال</button></div></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="assets/app.js"></script>
+</body>
+</html>

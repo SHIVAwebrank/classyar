@@ -6,3 +6,5 @@ dist/
 server/.account
 server/.wrangler/
 server/node_modules/
+app/data/*.sqlite*
+app/api/config.php
