@@ -1,0 +1,388 @@
+(function () {
+  "use strict";
+  var API = "api/index.php";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fa(n) { return String(n).replace(/\d/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[d]; }); }
+  function en(s) { return String(s).replace(/[۰-۹]/g, function (c) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(c); }).replace(/[٠-٩]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".indexOf(c); }).replace(/٫/g, "."); }
+  function ago(ts) { var d = Math.floor(Date.now() / 1000 - ts); if (d < 60) return "همین حالا"; if (d < 3600) return fa(Math.floor(d / 60)) + " دقیقه پیش"; if (d < 86400) return fa(Math.floor(d / 3600)) + " ساعت پیش"; if (d < 172800) return "دیروز"; return fa(Math.floor(d / 86400)) + " روز پیش"; }
+  function svg(path) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = path; return s; }
+  var IC = {
+    home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>', file: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>',
+    q: '<path d="M4 5h16v11H8l-4 4z"/>', help: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/>', users: '<path d="M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1a3 3 0 0 0-2-2.8M16 4.2a3.5 3.5 0 0 1 0 6.6"/>'
+  };
+
+  /* ---------- شبکه ---------- */
+  function api(a, body) {
+    var o = { method: body ? "POST" : "GET", credentials: "same-origin", headers: { "X-Requested-With": "classyar" } };
+    if (body) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
+    return fetch(API + "?a=" + a, o).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || "خطا"); e.status = r.status; throw e; } return j; });
+    }, function () { var e = new Error("اینترنت وصل نیست یا سرور جواب نمی‌ده."); e.status = 0; throw e; });
+  }
+  var tt = null;
+  function toast(msg, err) { var t = $("#toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 3200); }
+  function ask(text, okLabel) {
+    return new Promise(function (res) {
+      var d = $("#dlg"); $("#dlgBody").textContent = text; $("#dlgOk").textContent = okLabel || "باشه";
+      d.onclose = function () { res(d.returnValue === "ok"); }; d.showModal();
+    });
+  }
+
+  /* ---------- صفحه‌ی ورود ---------- */
+  var sMode = "login", tMode = "login";
+  function setMsg(id, t, err) { var m = $(id); m.textContent = t || ""; m.className = "msg" + (err ? " err" : ""); }
+  function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? "صبر کن…" : label; }
+  function landing() {
+    $("#boot").hidden = true; $("#app").hidden = true; $("#landing").hidden = false;
+    sMode = "login"; tMode = "login"; paintStudent(); paintTeacher(); $("#sPass").value = ""; $("#tPass").value = ""; $("#sGo").disabled = false; $("#tGo").disabled = false;
+    var qc = new URLSearchParams(location.search).get("c"); if (!qc) { try { qc = localStorage.getItem("cy-code"); if (qc) $("#sNick").value = localStorage.getItem("cy-nick") || ""; } catch (e) {} } if (qc && !$("#sCode").value) { $("#sCode").value = qc.toUpperCase().slice(0, 12); lookup(); }
+  }
+  var lt = null;
+  function lookup() {
+    clearTimeout(lt); var c = $("#sCode").value.trim(); var h = $("#sClass");
+    if (c.length < 4) { h.textContent = "کد رو از معلمت بگیر."; h.style.color = ""; return; }
+    lt = setTimeout(function () {
+      api("class_info&code=" + encodeURIComponent(c)).then(function (j) { h.textContent = "کلاس: " + j.name; h.style.color = "#15803d"; }, function (e) { h.textContent = e.status === 404 ? "این کد پیدا نشد." : ""; h.style.color = "#b91c1c"; });
+    }, 350);
+  }
+  function selectRole(role) {
+    var s = role === "student"; $("#tabStudent").setAttribute("aria-selected", s); $("#tabTeacher").setAttribute("aria-selected", !s);
+    $("#fStudent").hidden = !s; $("#fTeacher").hidden = s;
+  }
+  function paintStudent() { var r = sMode === "register"; $("#sTitle").textContent = r ? "ساخت حساب دانش‌آموز" : "ورود دانش‌آموز"; $("#sGo").textContent = r ? "ساخت حساب و ورود" : "ورود"; $("#sSwap").textContent = r ? "قبلاً حساب ساختی؟ وارد شو" : "اولین باره؟ حساب بساز"; $("#sPassHint").hidden = !r; $("#sPass").autocomplete = r ? "new-password" : "current-password"; setMsg("#sMsg", ""); }
+  function paintTeacher() { var r = tMode === "register"; $("#tTitle").textContent = r ? "ثبت‌نام معلم" : "ورود معلم"; $("#tGo").textContent = r ? "ساخت کلاس و ورود" : "ورود"; $("#tSwap").textContent = r ? "قبلاً ثبت‌نام کردی؟ وارد شو" : "معلم جدید؟ ثبت‌نام"; $("#tNew").hidden = !r; setMsg("#tMsg", ""); }
+  function wireLanding() {
+    $("#tabStudent").onclick = function () { selectRole("student"); }; $("#tabTeacher").onclick = function () { selectRole("teacher"); };
+    $("#sSwap").onclick = function () { sMode = sMode === "login" ? "register" : "login"; paintStudent(); };
+    $("#tSwap").onclick = function () { tMode = tMode === "login" ? "register" : "login"; paintTeacher(); };
+    $("#sCode").oninput = function () { this.value = this.value.toUpperCase(); lookup(); };
+    $("#fStudent").onsubmit = function (ev) {
+      ev.preventDefault(); var code = $("#sCode").value.trim(), nick = $("#sNick").value.trim(), pass = $("#sPass").value;
+      if (code.length < 4) return setMsg("#sMsg", "کد کلاس رو بنویس.", 1); if (nick.length < 2) return setMsg("#sMsg", "یه اسم بنویس (حداقل ۲ حرف).", 1); if (!pass) return setMsg("#sMsg", "رمز رو بنویس.", 1);
+      var btn = $("#sGo"), label = btn.textContent; busy(btn, true, label); setMsg("#sMsg", "");
+      api(sMode === "register" ? "register_student" : "login_student", { code: code, nick: nick, pass: pass }).then(function (j) { try { localStorage.setItem("cy-code", code.toUpperCase()); localStorage.setItem("cy-nick", nick); } catch (e) {} return enter(j); }, function (e) { busy(btn, false, label); setMsg("#sMsg", e.message, 1); });
+    };
+    $("#fTeacher").onsubmit = function (ev) {
+      ev.preventDefault(); var u = $("#tUser").value.trim(), p = $("#tPass").value, reg = tMode === "register";
+      if (!u || !p) return setMsg("#tMsg", "نام کاربری و رمز رو بنویس.", 1);
+      var btn = $("#tGo"), label = btn.textContent; busy(btn, true, label); setMsg("#tMsg", "");
+      api(reg ? "register_teacher" : "login_teacher", reg ? { user: u, pass: p, class_name: $("#tClass").value.trim(), invite: $("#tInvite").value.trim() } : { user: u, pass: p }).then(enter, function (e) { busy(btn, false, label); setMsg("#tMsg", e.message, 1); });
+    };
+  }
+
+  /* ---------- برنامه ---------- */
+  var S = null, view = "home", poll = null;
+  function T() { return S.me.role === "teacher"; }
+  function navItems() {
+    var t = T(), n = [["home", "خانه", "home"], ["packs", "درس‌ها", "book"], ["notes", "جزوه‌ها", "file"], ["qa", t ? "سوال‌ها" : "سوال و جواب", "q"], ["help", t ? "درخواست‌ها" : "کمک", "help"]];
+    if (t) n.push(["students", "بچه‌ها", "users"]); return n;
+  }
+  function counts() {
+    var pa = 0; S.qs.forEach(function (q) { q.answers.forEach(function (a) { if (!a.approved) pa++; }); });
+    return { notes: S.notes.filter(function (n) { return !n.approved; }).length, qa: S.qs.filter(function (q) { return !q.approved; }).length + pa, help: S.helps.filter(function (h) { return !h.done; }).length };
+  }
+  function enter() {
+    return api("state").then(function (j) {
+      S = j; view = (location.hash || "").slice(1) || "home"; if (!navItems().some(function (x) { return x[0] === view; })) view = "home";
+      $("#boot").hidden = true; $("#landing").hidden = true; $("#app").hidden = false; renderApp(); startPoll();
+    });
+  }
+  function startPoll() { clearInterval(poll); poll = setInterval(function () { if (document.hidden || !S) return; if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if ($(".recbar:not([hidden])")) return; refresh(true); }, 30000); }
+  function refresh(quiet) {
+    return api("state").then(function (j) { S = j; renderApp(); }, function (e) { if (e.status === 401) { S = null; landing(); } else if (!quiet) toast(e.message, 1); });
+  }
+  function act(obj, okMsg) {
+    return api("act", obj).then(function () { if (okMsg) toast(okMsg); return refresh(); }, function (e) { toast(e.message, 1); throw e; });
+  }
+  function go(v) { view = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} renderApp(); window.scrollTo(0, 0); }
+  function renderApp() {
+    var c = counts(), items = navItems(), nav = $("#nav"), bot = $("#bottom"); nav.textContent = ""; bot.textContent = "";
+    items.forEach(function (x) {
+      var n = 0; if (T()) n = x[0] === "notes" ? c.notes : x[0] === "qa" ? c.qa : x[0] === "help" ? c.help : 0;
+      [["ni", nav], ["bi", bot]].forEach(function (p) {
+        var b = el("button", p[0]); b.type = "button"; b.appendChild(svg(IC[x[2]])); b.appendChild(el("span", "", x[1])); if (n) b.appendChild(el("span", "bdg", fa(n)));
+        if (x[0] === view) b.setAttribute("aria-current", "page"); b.onclick = function () { go(x[0]); }; p[1].appendChild(b);
+      });
+    });
+    $("#clsName").textContent = S.cls.name; $("#roleChip").textContent = T() ? "پنل معلم" : "پنل دانش‌آموز"; $("#who").textContent = (T() ? "معلم: " : "دانش‌آموز: ") + S.me.name;
+    var m = $("#main"); var keep = window.scrollY; m.textContent = ""; (VIEWS[view] || home)(m); if (keep) window.scrollTo(0, keep);
+  }
+  function logout() { api("logout", {}).then(function () { S = null; clearInterval(poll); history.replaceState(null, "", location.pathname); landing(); }, function () { landing(); }); }
+  function changePw() {
+    var d = $("#dlg"), body = $("#dlgBody"); body.textContent = ""; body.appendChild(el("h3", "", "تغییر رمز"));
+    var o = el("input"); o.type = "password"; o.autocomplete = "current-password"; o.setAttribute("aria-label", "رمز فعلی"); o.placeholder = "رمز فعلی"; var n = el("input"); n.type = "password"; n.autocomplete = "new-password"; n.setAttribute("aria-label", "رمز جدید"); n.placeholder = "رمز جدید (حداقل ۶ حرف)"; var m = el("p", "msg");
+    body.append(o, n, m); $("#dlgOk").textContent = "تغییر بده";
+    d.onclose = function () { if (d.returnValue !== "ok") return; api("change_password", { old: o.value, new: n.value }).then(function () { toast("رمز عوض شد."); }, function (e) { toast(e.message, 1); }); };
+    d.showModal();
+  }
+
+  /* ---------- اجزای مشترک ---------- */
+  function field(label, node, opt) { var l = el("label", "f"); l.append(label + (opt ? " " : "")); if (opt) l.appendChild(el("em", "", "(اختیاری)")); l.appendChild(node); return l; }
+  function inp(type, max, ph) { var i = el("input"); i.type = type || "text"; if (max) i.maxLength = max; if (ph) i.placeholder = ph; return i; }
+  function btn(text, cls, fn) { var b = el("button", "btn sm " + (cls || ""), text); b.type = "button"; if (fn) b.onclick = fn; return b; }
+  function head(p, title, sub) { var h = el("div", "pagehead"); h.appendChild(el("h1", "", title)); if (sub) h.appendChild(el("p", "", sub)); p.appendChild(h); }
+  function copy(text, label) {
+    var done = function () { toast(label || "کپی شد"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() { var ta = el("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("کپی نشد؛ خودت انتخاب کن.", 1); } ta.remove(); }
+  }
+  function stats(p, arr) { var w = el("div", "stats"); arr.forEach(function (x) { var d = el("div", "stat"), i = el("span", "si"); i.appendChild(svg(IC[x[0]])); var t = el("div"); t.append(el("b", "", fa(x[1])), el("small", "", x[2])); d.append(i, t); w.appendChild(d); }); p.appendChild(w); }
+  function mediaView(x, host) {
+    if (x.img) { var i = el("img", "qimg"); i.src = x.img; i.alt = "عکس پیوست"; host.appendChild(i); }
+    if (x.aud) { var a = el("audio"); a.controls = true; a.src = x.aud; host.appendChild(a); }
+  }
+  function linkBtn(text, url) { var a = el("a", "btn sm ghost", text); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+
+  /* عکس و صدا */
+  function attach() {
+    var st = { img: "", aud: "" }, w = el("div", "att"), rec = null, chunks = [], tm = null, iv = null, cancelled = false, t0 = 0, top = null;
+    var ph = el("input"); ph.type = "file"; ph.accept = "image/*"; ph.hidden = true; ph.setAttribute("aria-label", "عکس");
+    var pv = el("div", "pv"), msg = el("p", "msg"), row = el("div", "acts");
+    var bp = btn("عکس بذار", "ghost", function () { ph.click(); }), br = btn("ضبط صدا", "ghost", null);
+    function show() {
+      pv.textContent = "";
+      if (st.img) { var i = el("img", "qimg"); i.src = st.img; i.alt = "عکس پیوست"; pv.append(i, btn("حذف عکس", "ghost", function () { st.img = ""; show(); })); }
+      if (st.aud) { var a = el("audio"); a.controls = true; a.src = st.aud; pv.append(a, btn("حذف صدا", "ghost", function () { st.aud = ""; show(); })); }
+    }
+    ph.onchange = function () {
+      var f = ph.files && ph.files[0]; if (!f) return; if (!/^image\//.test(f.type)) { msg.className = "msg err"; msg.textContent = "فقط عکس."; return; }
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () { var k = Math.min(1, 800 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); st.img = c.toDataURL("image/jpeg", 0.7); URL.revokeObjectURL(u); msg.textContent = ""; show(); };
+      im.onerror = function () { msg.className = "msg err"; msg.textContent = "این عکس باز نشد."; }; im.src = u; ph.value = "";
+    };
+    var ok = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    if (!ok) { br.disabled = true; br.title = "ضبط صدا تو این مرورگر نمی‌شه"; }
+    var bar = el("div", "recbar"); bar.hidden = true;
+    var dot = el("i", "recdot"), tm2 = el("b", "rect", "۰۰:۰۰"), wv = el("span", "wave"); for (var q = 0; q < 14; q++) { var sp = el("span"); sp.style.animationDelay = (q * 0.07) + "s"; wv.appendChild(sp); }
+    function stop() { clearTimeout(tm); clearInterval(iv); if (rec && rec.state !== "inactive") rec.stop(); }
+    bar.append(dot, tm2, wv, btn("لغو", "ghost", function () { cancelled = true; stop(); }), btn("تموم شد", "", function () { stop(); }));
+    function topBar(on) { if (on) { if (!top) { top = el("div", "rectop"); top.setAttribute("role", "status"); document.body.appendChild(top); } top.textContent = "در حال ضبط صدا… " + tm2.textContent; top.hidden = false; } else if (top) top.hidden = true; }
+    function tick() { var s = Math.floor((Date.now() - t0) / 1000); tm2.textContent = fa(("0" + Math.floor(s / 60)).slice(-2) + ":" + ("0" + (s % 60)).slice(-2)); topBar(true); }
+    br.onclick = function () {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        chunks = []; cancelled = false; rec = new MediaRecorder(stream); rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          stream.getTracks().forEach(function (t) { t.stop(); }); bar.hidden = true; row.hidden = false; topBar(false); if (cancelled) { msg.textContent = ""; return; }
+          var fr = new FileReader(); fr.onload = function () { if (fr.result.length > 600000) { msg.className = "msg err"; msg.textContent = "صدا طولانی شد. کوتاه‌تر بگو."; return; } st.aud = fr.result; msg.textContent = ""; show(); };
+          fr.readAsDataURL(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+        };
+        rec.start(); t0 = Date.now(); tm2.textContent = "۰۰:۰۰"; row.hidden = true; bar.hidden = false; iv = setInterval(tick, 500); tick(); tm = setTimeout(stop, 60000);
+      }).catch(function () { msg.className = "msg err"; msg.textContent = "اجازه‌ی میکروفون داده نشد."; });
+    };
+    row.append(bp, br); w.append(row, bar, ph, pv, msg);
+    return { node: w, st: st, reset: function () { st.img = ""; st.aud = ""; show(); } };
+  }
+
+  /* ---------- صفحه‌ها ---------- */
+  var VIEWS = {};
+  function home(p) { return T() ? homeT(p) : homeS(p); }
+  VIEWS.home = home;
+
+  function closedCard(p) {
+    var z = S.cls.closed; if (!z) return; var k = S.packs.filter(function (x) { return x.id === z.pack_id; })[0];
+    var c = el("section", "card"); c.style.borderColor = "#a78bfa"; c.appendChild(el("h2", "", "امروز کلاس تعطیله، ولی درس جا نمی‌مونه"));
+    if (z.note) c.appendChild(el("p", "", z.note));
+    var g = el("div"); g.style.cssText = "display:grid;gap:10px;margin-top:10px";
+    if (k) { g.appendChild(el("h3", "", "۱. درس امروز: " + k.title)); packItems(k, g); }
+    if (z.ex && z.ex.length) {
+      g.appendChild(el("h3", "", "۲. تمرین‌ها"));
+      var key = "cy-done-" + z.ts;
+      var done = {}; try { done = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
+      z.ex.forEach(function (t, i) { var l = el("label", "check"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!done[i]; cb.onchange = function () { done[i] = cb.checked; try { localStorage.setItem(key, JSON.stringify(done)); } catch (e) {} }; l.append(cb, t); g.appendChild(l); });
+    }
+    if (!T()) {
+      g.appendChild(el("h3", "", "۳. سوال برای معلم"));
+      var f = el("form", "form"); f.noValidate = true; var qi = inp("text", 120, "سوالت رو بنویس"); qi.setAttribute("aria-label", "سوال برای معلم"); var sb = btn("ثبت سوال", "", null); sb.type = "submit"; f.append(qi, sb);
+      f.onsubmit = function (ev) { ev.preventDefault(); if (qi.value.trim().length < 4) return toast("سوالت خیلی کوتاهه.", 1); sb.disabled = true; act({ type: "question.create", title: qi.value.trim(), tag: "تعطیلی" }, "فرستاده شد. بعد از تأیید معلم دیده می‌شه.").catch(function () { sb.disabled = false; }); };
+      g.appendChild(f);
+    }
+    c.appendChild(g); p.appendChild(c);
+  }
+  function packItems(k, host) {
+    k.items.forEach(function (x) {
+      var r = el("div", "fi"), d = el("div"); d.appendChild(el("b", "", x.label)); d.appendChild(el("small", "", { pdf: "جزوه (PDF)", audio: "صوت", video: "ویدیو، تو پلتفرم کلاس" }[x.type] + (x.mb ? " · " + fa(x.mb) + " مگابایت" : "")));
+      r.append(d, linkBtn(x.type === "video" ? "دیدن ویدیو" : "باز کردن / دانلود", x.url)); host.appendChild(r);
+    });
+  }
+
+  function homeS(p) {
+    var h = el("section", "card"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "", "به کلاس «" + S.cls.name + "» خوش اومدی.")); p.appendChild(h);
+    if (S.cls.notice) { var n = el("div", "note info"); n.appendChild(el("b", "", "اطلاعیه‌ی معلم: ")); n.append(S.cls.notice); p.appendChild(n); }
+    closedCard(p);
+    var un = S.qs.filter(function (q) { return q.approved && !q.answers.some(function (a) { return a.approved; }); }).length;
+    stats(p, [["book", S.packs.length, "درس"], ["file", S.notes.filter(function (x) { return x.approved; }).length, "جزوه"], ["q", un, "سوال بی‌جواب"]]);
+    var last = S.packs[0]; if (last) { var c = el("section", "card"); c.appendChild(el("h2", "", "آخرین درس")); c.appendChild(el("h3", "", last.title)); c.appendChild(el("p", "hint", ago(last.ts))); var g = el("div"); g.style.cssText = "display:grid;gap:8px;margin-top:10px"; packItems(last, g); c.appendChild(g); p.appendChild(c); }
+    else p.appendChild(el("div", "empty", "هنوز درسی گذاشته نشده."));
+  }
+
+  function homeT(p) {
+    var inviteLink = location.origin + location.pathname.replace(/[^/]*$/, "") + "?c=" + S.cls.code;
+    var cb = el("div", "codebox"), l = el("div"); l.appendChild(el("small", "hint", "کد کلاس (به بچه‌ها بده)")); l.appendChild(el("div", "big", S.cls.code));
+    var a = el("div", "acts"); a.append(btn("کپی کد", "ghost", function () { copy(S.cls.code, "کد کپی شد"); }), btn("کپی پیام دعوت", "", function () { copy("برای ورود به کلاس «" + S.cls.name + "» این لینک رو باز کن و حساب بساز:\n" + inviteLink + "\nکد کلاس: " + S.cls.code + "\n(لازم نیست اسم واقعیت رو بنویسی.)", "پیام دعوت کپی شد"); }));
+    cb.append(l, a); p.appendChild(cb);
+    var c = counts(); stats(p, [["q", c.qa + c.notes, "منتظر تأیید"], ["help", c.help, "درخواست کمک باز"], ["users", S.students.length, "دانش‌آموز"]]);
+    var cols = el("div", "cols");
+
+    var cl = el("section", "card"); cl.appendChild(el("h2", "", "امروز تعطیلیم"));
+    if (S.cls.closed) {
+      cl.appendChild(el("p", "good", "تعطیلی فعاله. بچه‌ها بالای صفحه‌شون درس و تمرین رو می‌بینن."));
+      var msg = closeMsg(inviteLink); var box = el("p", "note info", msg); box.style.whiteSpace = "pre-wrap"; cl.appendChild(box);
+      var ac = el("div", "acts"); ac.append(btn("کپی پیام گروه", "", function () { copy(msg, "پیام کپی شد"); }), btn("لغو تعطیلی", "ghost", function () { act({ type: "closed.clear" }, "تعطیلی لغو شد."); })); cl.appendChild(ac);
+    } else if (!S.packs.length) cl.appendChild(el("p", "hint", "اول از بخش «درس‌ها» یه درس بذار."));
+    else {
+      cl.appendChild(el("p", "hint", "درس امروز و چندتا تمرین رو برای بچه‌ها می‌ذاری و یه پیام آماده برای گروه ساخته می‌شه."));
+      var f = el("form", "form"); f.noValidate = true; var ps = el("select"); S.packs.forEach(function (k) { var o = el("option", "", k.title); o.value = k.id; ps.appendChild(o); });
+      var ex = el("textarea"); ex.placeholder = "هر تمرین تو یه خط"; ex.style.minHeight = "70px"; var nn = inp("text", 140, "مثلاً: امروز تعطیله و کلاس نداریم"); var sb = btn("اعلام تعطیلی", "", null); sb.type = "submit";
+      f.append(field("درسی که بچه‌ها بخونن", ps), field("تمرین‌ها", ex, 1), field("یه جمله برای بچه‌ها", nn, 1), sb);
+      f.onsubmit = function (ev) { ev.preventDefault(); act({ type: "closed.set", pack_id: +ps.value, ex: ex.value.split("\n"), note: nn.value }, "تعطیلی اعلام شد."); };
+      cl.appendChild(f);
+    }
+    cols.appendChild(cl);
+
+    var nt = el("section", "card"); nt.appendChild(el("h2", "", "اطلاعیه برای همه")); nt.appendChild(el("p", "hint", "یه بار بنویس تا بالای صفحه‌ی همه دیده بشه."));
+    var nf = el("form", "form"); nf.noValidate = true; var ta = el("textarea"); ta.maxLength = 300; ta.value = S.cls.notice; ta.style.minHeight = "80px"; ta.setAttribute("aria-label", "اطلاعیه");
+    var nr = el("div", "acts"), ns = btn("انتشار", "", null); ns.type = "submit"; nr.append(ns, btn("پاک کردن", "ghost", function () { act({ type: "notice.set", text: "" }, "اطلاعیه پاک شد."); })); nf.append(ta, nr);
+    nf.onsubmit = function (ev) { ev.preventDefault(); act({ type: "notice.set", text: ta.value }, "اطلاعیه منتشر شد."); }; nt.appendChild(nf); cols.appendChild(nt);
+    p.appendChild(cols);
+
+    var rn = el("section", "card"); rn.appendChild(el("h2", "", "اسم کلاس")); var rf = el("form", "acts"); rf.noValidate = true; var ri = inp("text", 60); ri.value = S.cls.name; ri.style.flex = "1"; ri.setAttribute("aria-label", "اسم کلاس"); var rb = btn("ذخیره", "", null); rb.type = "submit"; rf.append(ri, rb);
+    rf.onsubmit = function (ev) { ev.preventDefault(); if (ri.value.trim().length < 3) return toast("اسم کلاس خیلی کوتاهه.", 1); act({ type: "class.rename", name: ri.value }, "اسم کلاس عوض شد."); }; rn.appendChild(rf); p.appendChild(rn);
+  }
+  function closeMsg(link) {
+    var z = S.cls.closed, k = S.packs.filter(function (x) { return x.id === z.pack_id; })[0];
+    return "امروز کلاس تعطیله (" + S.cls.name + ")" + (z.note ? "\n" + z.note : "") + (k ? "\n\nدرس امروز: " + k.title : "") + (z.ex && z.ex.length ? "\n\nتمرین‌ها:\n" + z.ex.map(function (t) { return "- " + t; }).join("\n") : "") + "\n\nدرس و تمرین و جای سوال اینجاست:\n" + link;
+  }
+
+  /* درس‌ها */
+  VIEWS.packs = function (p) {
+    head(p, "درس‌ها", T() ? "جزوه و صوت سبک رو با لینک بذار. ویدیو همون‌جا که هست می‌مونه و فقط لینکش رو می‌ذاری." : "جزوه و صوت سبک هر درس. ویدیو تو پلتفرم کلاس هست.");
+    if (T()) {
+      var d = el("details", "nw"); d.appendChild(el("summary", "", "درس جدید"));
+      var f = el("form", "form"); f.noValidate = true; var ti = inp("text", 80), pu = inp("url", 400, "https://..."), pm = inp("text", 6, "مثلاً ۱.۵"), au = inp("url", 400, "https://..."), am = inp("text", 6, "مثلاً ۸"), vu = inp("url", 400, "https://...");
+      [pu, au, vu].forEach(function (i) { i.dir = "ltr"; }); [pm, am].forEach(function (i) { i.inputMode = "decimal"; });
+      var r1 = el("div", "row2"); r1.append(field("لینک جزوه", pu, 1), field("حجم جزوه (مگابایت)", pm, 1)); var r2 = el("div", "row2"); r2.append(field("لینک صوت", au, 1), field("حجم صوت (مگابایت)", am, 1));
+      var sb = btn("انتشار درس", "", null); sb.type = "submit"; f.append(field("اسم درس", ti), r1, r2, field("لینک ویدیو (جایی که کلاس آنلاینه)", vu, 1), el("p", "hint", "فایل‌ها رو هر جا که دوست داری (مثلاً درایو یا هاست خودت) بذار و لینکش رو اینجا بنویس. حداقل یه لینک لازمه."), sb);
+      f.onsubmit = function (ev) { ev.preventDefault(); if (ti.value.trim().length < 3) return toast("اسم درس رو بنویس.", 1); sb.disabled = true; act({ type: "pack.create", title: ti.value, pdf_url: pu.value, pdf_mb: en(pm.value), audio_url: au.value, audio_mb: en(am.value), video_url: vu.value }, "درس منتشر شد.").catch(function () { sb.disabled = false; }); };
+      d.appendChild(f); p.appendChild(d);
+    }
+    if (!S.packs.length) p.appendChild(el("div", "empty", T() ? "هنوز درسی نذاشتی. از «درس جدید» شروع کن." : "هنوز درسی گذاشته نشده."));
+    var cols = el("div", "cols");
+    S.packs.forEach(function (k) {
+      var c = el("article", "item"); c.appendChild(el("h3", "", k.title)); c.appendChild(el("div", "meta", ago(k.ts))); packItems(k, c);
+      if (T()) c.appendChild(btn("حذف درس", "danger", function () { ask("«" + k.title + "» حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "pack.delete", id: k.id }, "حذف شد."); }); }));
+      cols.appendChild(c);
+    });
+    p.appendChild(cols);
+  };
+
+  /* جزوه‌ها */
+  VIEWS.notes = function (p) {
+    head(p, "جزوه‌ها", "جزوه‌های معلم و جزوه‌هایی که بچه‌ها پیشنهاد می‌دن. جزوه‌ی پیشنهادی اول معلم تأیید می‌کنه.");
+    var d = el("details", "nw"); d.appendChild(el("summary", "", T() ? "گذاشتن جزوه" : "پیشنهاد جزوه"));
+    var f = el("form", "form"); f.noValidate = true; var ti = inp("text", 80), tx = el("textarea"); tx.maxLength = 300; tx.style.minHeight = "60px"; var lk = inp("url", 400, "https://..."); lk.dir = "ltr"; var sb = btn(T() ? "گذاشتن جزوه" : "فرستادن برای معلم", "", null); sb.type = "submit";
+    f.append(field("اسم جزوه", ti), field("چند کلمه درباره‌ش", tx, 1), field("لینک جزوه (جایی که فایل هست)", lk, 1), sb);
+    f.onsubmit = function (ev) { ev.preventDefault(); if (ti.value.trim().length < 3) return toast("اسم جزوه رو بنویس.", 1); sb.disabled = true; act({ type: "note.create", title: ti.value, text: tx.value, url: lk.value }, T() ? "گذاشته شد." : "فرستاده شد. بعد از تأیید معلم برای همه می‌ذاره.").catch(function () { sb.disabled = false; }); };
+    d.appendChild(f); p.appendChild(d);
+    if (!S.notes.length) p.appendChild(el("div", "empty", "هنوز جزوه‌ای نیست."));
+    var cols = el("div", "cols");
+    S.notes.forEach(function (n) {
+      var a = el("article", "item"); a.appendChild(el("h3", "", n.title)); var m = el("div", "meta"); m.appendChild(el("span", "tag" + (n.by_teacher ? " t" : ""), n.by_teacher ? "از طرف معلم" : "پیشنهاد بچه‌ها")); if (!n.approved) m.appendChild(el("span", "tag new", "منتظر تأیید معلم")); m.appendChild(el("span", "", ago(n.ts))); a.appendChild(m);
+      if (n.text) a.appendChild(el("p", "", n.text)); var ac = el("div", "acts");
+      if (n.url && (n.approved || T() || n.mine)) ac.appendChild(linkBtn("باز کردن جزوه", n.url));
+      if (T() && !n.approved) ac.appendChild(btn("تأیید", "", function () { act({ type: "note.approve", id: n.id }, "تأیید شد."); }));
+      if (T() || n.mine) ac.appendChild(btn(T() && !n.approved ? "رد" : "حذف", "danger", function () { ask("این جزوه حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "note.delete", id: n.id }, "حذف شد."); }); }));
+      if (ac.children.length) a.appendChild(ac); cols.appendChild(a);
+    });
+    p.appendChild(cols);
+  };
+
+  /* سوال و جواب */
+  VIEWS.qa = function (p) {
+    head(p, T() ? "سوال‌ها" : "سوال و جواب", T() ? "سوال‌ها و جواب‌های بچه‌ها اول به تو می‌رسه. تأیید کن تا برای همه دیده بشه." : "سوالت رو با نوشته، عکس یا صدا بپرس. بعد از تأیید معلم برای همه دیده می‌شه.");
+    var d = el("details", "nw"); d.appendChild(el("summary", "", "سوال جدید"));
+    var f = el("form", "form"); f.noValidate = true; var ti = inp("text", 120), tg = inp("text", 30, "مثلاً ریاضی"), tx = el("textarea"); tx.maxLength = 600; tx.style.minHeight = "70px";
+    var sim = el("div"); sim.style.cssText = "display:grid;gap:6px";
+    ti.oninput = function () { sim.textContent = ""; var t = ti.value.trim(); if (t.length < 4) return; var words = t.split(/\s+/).filter(function (w) { return w.length > 2; }); var hit = S.qs.filter(function (x) { return x.approved && words.some(function (w) { return x.title.indexOf(w) >= 0; }); }).slice(0, 3); if (hit.length) { sim.appendChild(el("p", "hint", "شاید قبلاً یکی پرسیده:")); hit.forEach(function (h) { sim.appendChild(el("div", "note info", h.title)); }); } };
+    var at = attach(), sb = btn("ثبت سوال", "", null); sb.type = "submit"; var r = el("div", "row2"); r.append(field("درس یا موضوع", tg, 1), field("عنوان سوال", ti));
+    f.append(r, sim, field("توضیح", tx, 1), at.node, sb);
+    f.onsubmit = function (ev) { ev.preventDefault(); if (ti.value.trim().length < 4) return toast("سوالت خیلی کوتاهه.", 1); sb.disabled = true; act({ type: "question.create", title: ti.value, tag: tg.value, text: tx.value, img: at.st.img, aud: at.st.aud }, T() ? "ثبت شد." : "فرستاده شد. بعد از تأیید معلم دیده می‌شه.").catch(function () { sb.disabled = false; }); };
+    d.appendChild(f); p.appendChild(d);
+    if (!S.qs.length) p.appendChild(el("div", "empty", "هنوز سوالی نیست."));
+    S.qs.forEach(function (x) { p.appendChild(qCard(x)); });
+  };
+  function qCard(x) {
+    var c = el("article", "item"); c.appendChild(el("h3", "", x.title)); var m = el("div", "meta");
+    if (x.pin) m.appendChild(el("span", "tag ok", "پرسش پرتکرار")); if (x.tag) m.appendChild(el("span", "tag", x.tag)); m.appendChild(el("span", "", ago(x.ts)));
+    var ap = x.answers.filter(function (a) { return a.approved; }).length; m.appendChild(el("span", ap ? "good" : "", ap ? fa(ap) + " جواب" : "بی‌جواب")); if (!x.approved) m.appendChild(el("span", "tag new", "منتظر تأیید معلم")); c.appendChild(m);
+    if (x.text) c.appendChild(el("p", "", x.text)); mediaView(x, c);
+    x.answers.forEach(function (a) {
+      var w = el("div", "ans" + (a.best ? " best" : "")); if (a.best) w.appendChild(el("div", "good", "جواب برتر")); if (a.teacher) w.appendChild(el("div", "good", "پاسخ معلم")); if (!a.approved) w.appendChild(el("span", "tag new", "منتظر تأیید معلم"));
+      if (a.text) w.appendChild(el("p", "", a.text)); mediaView(a, w); var ac = el("div", "acts");
+      if (T() && !a.approved) ac.appendChild(btn("تأیید جواب", "", function () { act({ type: "answer.approve", id: a.id }, "تأیید شد."); }));
+      if (a.approved && !a.best && (x.mine || T())) ac.appendChild(btn("این جواب برتره", "ghost", function () { act({ type: "answer.best", id: a.id }); }));
+      if (T()) ac.appendChild(btn("حذف جواب", "danger", function () { ask("این جواب حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "answer.delete", id: a.id }); }); }));
+      if (ac.children.length) w.appendChild(ac); c.appendChild(w);
+    });
+    if (x.approved || T() || x.mine) {
+      var f = el("form", "form"); f.noValidate = true; var ta = el("textarea"); ta.placeholder = T() ? "جواب معلم" : "جواب بده"; ta.style.minHeight = "56px"; ta.maxLength = 600; ta.setAttribute("aria-label", "جواب");
+      var at = attach(), sb = btn("ارسال جواب", "ghost", null); sb.type = "submit"; f.append(ta, at.node, sb);
+      f.onsubmit = function (ev) { ev.preventDefault(); if (ta.value.trim().length < 2 && !at.st.img && !at.st.aud) return; sb.disabled = true; act({ type: "answer.create", question_id: x.id, text: ta.value, img: at.st.img, aud: at.st.aud }, T() ? "جواب ثبت شد." : "فرستاده شد. بعد از تأیید معلم دیده می‌شه.").catch(function () { sb.disabled = false; }); };
+      c.appendChild(f);
+    }
+    if (T()) { var ac2 = el("div", "acts"); if (!x.approved) ac2.appendChild(btn("تأیید سوال", "", function () { act({ type: "question.approve", id: x.id }, "تأیید شد."); })); else ac2.appendChild(btn(x.pin ? "برداشتن سنجاق" : "سنجاق (پرسش پرتکرار)", "ghost", function () { act({ type: "question.pin", id: x.id }); }));
+      ac2.appendChild(btn(x.approved ? "حذف سوال" : "رد", "danger", function () { ask("این سوال حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "question.delete", id: x.id }, "حذف شد."); }); })); c.appendChild(ac2); }
+    else if (x.mine) c.appendChild(btn("حذف سوال من", "danger", function () { ask("سوالت حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "question.delete", id: x.id }, "حذف شد."); }); }));
+    return c;
+  }
+
+  /* کمک */
+  var NEEDS = { book: "کتاب یا جزوه", data: "اینترنت یا دیتا", fee: "هزینه‌ی کلاس", other: "چیز دیگه" };
+  var TPL = ["قبول شد. بهم پیام بده تا هماهنگ کنیم.", "فعلاً امکانش نیست. اگه چیز دیگه‌ای لازم داشتی بگو.", "بذار ببینم چی می‌شه کرد. بهت خبر می‌دم."];
+  VIEWS.help = function (p) {
+    if (T()) {
+      head(p, "درخواست‌های کمک", "فقط تو می‌بینی. با یه دکمه جواب بده؛ بچه‌ها جواب رو تو پنل خودشون می‌بینن.");
+      if (!S.helps.length) p.appendChild(el("div", "empty", "هنوز درخواستی نیست."));
+      S.helps.forEach(function (h) {
+        var c = el("article", "item"); var m = el("div", "meta"); m.append(el("span", "tag t", NEEDS[h.need] || "چیز دیگه"), el("span", "", ago(h.ts)), el("span", "tag " + (h.done ? "ok" : "new"), h.done ? "رسیدگی شد" : "باز")); c.appendChild(m); c.appendChild(el("p", "", h.note));
+        if (h.contact) c.appendChild(el("p", "hint", "راه تماس: " + h.contact)); if (h.reply) c.appendChild(el("p", "good", "پاسخ شما: " + h.reply));
+        var ac = el("div", "acts"); if (!h.done) TPL.forEach(function (t, i) { ac.appendChild(btn("پاسخ آماده " + fa(i + 1), "ghost", function () { act({ type: "help.reply", id: h.id, reply: t }, "پاسخ فرستاده شد."); })); });
+        ac.appendChild(btn(h.done ? "باز کن" : "رسیدگی شد", "ghost", function () { act({ type: "help.toggle", id: h.id }); })); c.appendChild(ac);
+        if (!h.done) { var f = el("form", "acts"); f.noValidate = true; var ri = inp("text", 400, "پاسخ دلخواه"); ri.style.flex = "1"; ri.setAttribute("aria-label", "پاسخ"); var rb = btn("ارسال", "", null); rb.type = "submit"; f.append(ri, rb); f.onsubmit = function (ev) { ev.preventDefault(); if (ri.value.trim()) act({ type: "help.reply", id: h.id, reply: ri.value }, "پاسخ فرستاده شد."); }; c.appendChild(f); }
+        p.appendChild(c);
+      }); return;
+    }
+    head(p, "درخواست کمک", "فقط معلم می‌بینه. اسم و شماره لازم نیست. تصمیم با معلمه و سایت پول نگه نمی‌داره.");
+    var c = el("section", "card"), f = el("form", "form"); f.noValidate = true; var n = el("select"); Object.keys(NEEDS).forEach(function (k) { var o = el("option", "", NEEDS[k]); o.value = k; n.appendChild(o); });
+    var note = el("textarea"); note.maxLength = 400; note.placeholder = "چی لازم داری؟ مثلاً «کتاب شیمی دوازدهم» یا «دیتا برای کلاس آنلاین»"; var ct = inp("text", 60); var sb = btn("ارسال به معلم", "", null); sb.type = "submit";
+    f.append(field("نوع کمک", n), field("توضیح کوتاه", note), field("اگه می‌خوای جوابتو بگیری، راه تماس", ct, 1), sb);
+    f.onsubmit = function (ev) { ev.preventDefault(); if (note.value.trim().length < 3) return toast("یکم توضیح بنویس.", 1); sb.disabled = true; act({ type: "help.create", need: n.value, note: note.value, contact: ct.value }, "فرستاده شد. معلم خودش تصمیم می‌گیره.").catch(function () { sb.disabled = false; }); };
+    c.appendChild(f); p.appendChild(c);
+    if (S.helps.length) { p.appendChild(el("h2", "", "درخواست‌های من")); S.helps.forEach(function (h) { var it = el("article", "item"), m = el("div", "meta"); m.append(el("span", "tag", NEEDS[h.need] || "چیز دیگه"), el("span", "", ago(h.ts))); it.append(m, el("p", "", h.note)); it.appendChild(h.reply ? el("p", "good", "پاسخ معلم: " + h.reply) : el("p", "hint", "هنوز جوابی نیومده.")); p.appendChild(it); }); }
+  };
+
+  /* بچه‌ها (معلم) */
+  VIEWS.students = function (p) {
+    head(p, "بچه‌ها", "دانش‌آموزهایی که با کد کلاس وارد شدن. فقط اسم مستعار دارن.");
+    if (!S.students.length) p.appendChild(el("div", "empty", "هنوز کسی وارد نشده. کد کلاس رو از «خانه» به بچه‌ها بده."));
+    S.students.forEach(function (s) {
+      var c = el("article", "item"); var r = el("div", "acts"); r.style.justifyContent = "space-between"; var d = el("div"); d.appendChild(el("b", "", s.nick)); d.appendChild(el("div", "hint", "عضو شده: " + ago(s.created))); r.appendChild(d);
+      var a = el("div", "acts"); a.append(btn("رمز جدید", "ghost", function () { newPw(s); }), btn("حذف", "danger", function () { ask("«" + s.nick + "» از کلاس حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "student.remove", id: s.id }, "حذف شد."); }); })); r.appendChild(a); c.appendChild(r); p.appendChild(c);
+    });
+  };
+  function newPw(s) {
+    var d = $("#dlg"), b = $("#dlgBody"); b.textContent = ""; b.appendChild(el("h3", "", "رمز جدید برای " + s.nick)); var i = el("input"); i.type = "text"; i.placeholder = "رمز جدید (حداقل ۶ حرف)"; i.setAttribute("aria-label", "رمز جدید"); i.dir = "ltr"; b.append(i, el("p", "hint", "رمز رو به خود بچه بگو. با این کار از همه‌ی دستگاه‌هاش خارج می‌شه.")); $("#dlgOk").textContent = "عوض کن";
+    d.onclose = function () { if (d.returnValue === "ok") act({ type: "student.reset", id: s.id, pass: i.value }, "رمز عوض شد.").catch(function () {}); }; d.showModal();
+  }
+
+  /* ---------- شروع ---------- */
+  function init() {
+    wireLanding(); paintStudent(); paintTeacher();
+    $("#outBtn").onclick = logout; $("#outBtn2").onclick = logout; $("#pwBtn").onclick = changePw; $("#pwBtn2").onclick = changePw;
+    window.addEventListener("hashchange", function () { if (!S) return; var h = location.hash.slice(1); if (h !== view && navItems().some(function (x) { return x[0] === h; })) go(h); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && S) refresh(true); });
+    api("state").then(function (j) { S = j; view = (location.hash || "").slice(1) || "home"; if (!navItems().some(function (x) { return x[0] === view; })) view = "home"; $("#boot").hidden = true; $("#landing").hidden = true; $("#app").hidden = false; renderApp(); startPoll(); },
+      function (e) { if (e.status === 401) landing(); else { $("#boot").textContent = e.message + " صفحه رو دوباره باز کن."; } });
+  }
+  init();
+})();
