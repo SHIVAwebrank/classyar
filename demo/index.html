@@ -15,13 +15,21 @@
 
 <!-- ===== صفحه‌ی اول + ورود ===== -->
 <div id="landing" hidden>
-  <header class="top"><div class="wrap topin"><span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span><button class="link" type="button" onclick="cyDemoReset()" style="font-size:.8rem;margin-inline-start:auto">پاک کردن نمونه</button></div></header>
-  <section class="hero"><div class="wrap herogrid">
-    <div class="herotxt">
-      <p class="eyebrow">کلاس سبک</p>
+  <header class="lp-nav"><div class="wrap lp-navin">
+    <span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span>
+    <nav class="lp-links" aria-label="بخش‌ها"><a href="#feat">امکانات</a><a href="#how">چطوری کار می‌کنه</a><a href="#faq">سوال‌ها</a></nav>
+    <span class="lp-navr"><button class="link" type="button" onclick="cyDemoReset()" style="font-size:.8rem">پاک کردن نمونه</button><button class="btn sm" type="button" onclick="cyOpenLogin()">ورود / ثبت‌نام</button></span>
+  </div></header>
+
+  <section class="lp-hero"><div class="wrap lp-herogrid">
+    <div class="lp-herotxt">
+      <p class="eyebrow">برای معلم‌ها و دانش‌آموزها</p>
       <h1>کلاس تعطیل شد؟ <em>درس تعطیل نمی‌شه.</em></h1>
-      <p class="lead">معلم درس و تمرین رو یه‌جا می‌ذاره، با یه نسخه‌ی سبک که حجمش کمه. بچه‌ها همون‌جا می‌خونن و سوال می‌پرسن، و سوال‌ها تو دایرکت و گروه گم نمی‌شه.</p>
-      <svg class="art" viewBox="0 0 460 420" role="img" aria-label="یه کارت درس با جزوه، صوت و تمرین، و یه پیام که رسیدن سوال رو نشون می‌ده">
+      <p class="lead">معلم درس سبک و تمرین رو یه‌جا می‌ذاره. بچه‌ها همون‌جا می‌خونن، سوالشون رو با نوشته، عکس یا صدا می‌پرسن و جواب رو از معلم می‌گیرن. دیگه چیزی تو گروه‌ها و دایرکت گم نمی‌شه.</p>
+      <div class="lp-cta"><button class="btn lg" type="button" onclick="cyDemoLogin('student')">من دانش‌آموزم</button><button class="btn lg ghost" type="button" onclick="cyDemoLogin('teacher')">من معلمم</button></div>
+      <p class="hint lp-note">نسخه‌ی نمونه‌ست؛ هر چی بنویسی فقط تو مرورگر خودت می‌مونه و به کسی نمی‌رسه.</p>
+    </div>
+    <svg class="art" viewBox="0 0 460 420" role="img" aria-label="یه کارت درس با جزوه، صوت و تمرین، و یه پیام که رسیدن سوال رو نشون می‌ده">
   <defs>
     <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
     <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d28d9"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
@@ -57,12 +65,51 @@
   <g class="chip c1" filter="url(#sh)"><rect x="18" y="26" width="150" height="40" rx="20" fill="#fff"/><circle cx="144" cy="46" r="7" fill="#22c55e"/><text x="130" y="51" text-anchor="end" font-family="Vazirmatn,Tahoma,sans-serif" font-size="13" font-weight="800" fill="#2e1065">امروز تعطیلیم</text></g>
   <g class="chip c2" filter="url(#sh)"><rect x="290" y="326" width="156" height="48" rx="18" fill="#6d28d9"/><path d="M420 374l10 12 4-12z" fill="#6d28d9"/><text x="430" y="355" text-anchor="end" font-family="Vazirmatn,Tahoma,sans-serif" font-size="13" font-weight="700" fill="#fff">جوابت رسید ✓</text></g>
 </svg>
+  </div></section>
+
+  <section class="lp-strip"><div class="wrap lp-stripin">
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></svg><b>همه‌چیز یه‌جا</b><span>درس، تمرین، جزوه و سوال و جواب</span></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>محرمانه و امن</b><span>بچه‌ها اسم مستعار دارن و کمک‌خواستن فقط پیش معلمه</span></div>
+    <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><b>بدون تبلیغ و پرداخت</b><span>پولی تو سایت رد و بدل نمی‌شه</span></div>
+  </div></section>
+
+  <section class="lp-sec" id="feat"><div class="wrap">
+    <p class="kick">امکانات</p><h2 class="sh">فقط چیزایی که تو کلاس لازمه</h2>
+    <div class="lp-bento">
+      <article class="lp-card wide"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></svg></span><h3>درس سبک</h3><p>جزوه و صوت با حجم مشخص، یه لینک برای ویدیو از همون جایی که کلاس برگزار می‌شه. بچه‌ها قبل از دانلود می‌دونن چقدر دیتا می‌خوره.</p></article>
+      <article class="lp-card"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><h3>امروز تعطیلیم</h3><p>یه دکمه، و درس و تمرین بالای صفحه‌ی بچه‌هاست. یه پیام آماده هم برای گروه ساخته می‌شه.</p></article>
+      <article class="lp-card"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><h3>سوال با عکس و صدا</h3><p>بچه‌ها عکس کتاب رو می‌گیرن یا سوالشون رو ضبط می‌کنن. معلم هم همین‌طوری جواب می‌ده.</p></article>
+      <article class="lp-card"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span><h3>همه‌چیز با تأیید معلم</h3><p>سوال، جواب و جزوه‌ی بچه‌ها اول به معلم می‌رسه و بعد برای همه دیده می‌شه.</p></article>
+      <article class="lp-card"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>درخواست کمک محرمانه</h3><p>کتاب یا دیتا لازم داری؟ فقط معلم می‌بینه و با یه جواب آماده خبرت می‌کنه.</p></article>
     </div>
-    <div class="logincard card" id="loginCard">
-      <div class="note info" id="demoBox"><b>این نسخه‌ی نمونه‌ست.</b> هر چی بنویسی فقط تو مرورگر خودت می‌مونه و به کسی نمی‌رسه. برای دیدن هر پنل یکی از دکمه‌ها رو بزن:
-        <div class="acts" style="margin-top:10px"><button class="btn" type="button" onclick="cyDemoLogin('student')">ورود به‌عنوان دانش‌آموز</button><button class="btn ghost" type="button" onclick="cyDemoLogin('teacher')">ورود به‌عنوان معلم</button></div>
-        <small class="hint">کد کلاس نمونه: <b dir="ltr">DEMO42</b> (برای ساختن حساب دانش‌آموز تازه)</small></div>
-      <details class="fold"><summary>یا یه حساب تازه بساز / وارد شو</summary>
+  </div></section>
+
+  <section class="lp-sec alt" id="how"><div class="wrap">
+    <p class="kick">چطوری کار می‌کنه</p><h2 class="sh">سه قدم، بدون آموزش</h2>
+    <ol class="steps">
+      <li><b>۱</b><div><h3>معلم درس رو می‌ذاره</h3><p>اسم درس، جزوه و صوت سبک (با حجمشون) و لینک ویدیو از جایی که کلاس برگزار می‌شه.</p></div></li>
+      <li><b>۲</b><div><h3>بچه‌ها می‌خونن و می‌پرسن</h3><p>با کد کلاس وارد می‌شن، نسخه‌ی سبک رو می‌گیرن و سوالشون رو می‌پرسن.</p></div></li>
+      <li><b>۳</b><div><h3>معلم یه‌جا جواب می‌ده</h3><p>سوال‌ها و جزوه‌های پیشنهادی اول معلم می‌بینه، تأیید می‌کنه و برای همه می‌ذاره.</p></div></li>
+    </ol>
+  </div></section>
+
+  <section class="lp-sec" id="faq"><div class="wrap lp-faq">
+    <div><p class="kick">سوال‌های رایج</p><h2 class="sh">قبل از شروع</h2></div>
+    <div class="lp-qa">
+      <details><summary>ویدیو رو باید اینجا آپلود کنم؟</summary><p>نه. ویدیو همون‌جا که هست می‌مونه و فقط لینکش رو می‌ذاری. اینجا جزوه و صوت سبک و تمرین و سوال و جواب هست.</p></details>
+      <details><summary>از بچه‌ها چی ثبت می‌شه؟</summary><p>فقط یه اسم مستعار و رمز. بچه‌ها راهی برای تماس با همدیگه ندارن.</p></details>
+      <details><summary>پول یا تبلیغ داره؟</summary><p>نه. پرداختی تو سایت انجام نمی‌شه و تبلیغ هم نداره.</p></details>
+      <details><summary>رمزم رو یادم رفت، چیکار کنم؟</summary><p>دانش‌آموز: معلم از بخش «بچه‌ها» رمز جدید می‌ده. معلم: مدیر سایت رمز رو تغییر می‌ده.</p></details>
+    </div>
+  </div></section>
+
+  <section class="lp-final"><div class="wrap"><h2>امروز یه درس سبک بذار</h2><p>کلاس تعطیل شد هم، بچه‌ها دستشون خالی نمی‌مونه.</p><div class="lp-cta c"><button class="btn lg inv" type="button" onclick="cyDemoLogin('teacher')">من معلمم</button><button class="btn lg inv2" type="button" onclick="cyDemoLogin('student')">من دانش‌آموزم</button></div></div></section>
+  <footer class="lp-foot"><div class="wrap">کلاس‌یار · درس تعطیل نمی‌شه</div></footer>
+
+  <dialog id="loginDlg" class="lp-dlg" aria-label="ورود یا ثبت‌نام">
+    <button class="lp-x" type="button" aria-label="بستن" onclick="document.getElementById('loginDlg').close()">×</button>
+    <div class="logincard" id="loginCard">
+      <div class="note info" id="demoBox"><b>کد کلاس نمونه:</b> <span dir="ltr">DEMO42</span> (برای ساختن حساب دانش‌آموز تازه). برای دیدن سریع، دکمه‌های «من دانش‌آموزم» و «من معلمم» رو بالای صفحه بزن.</div>
       <div class="seg" role="tablist" aria-label="نقش">
         <button type="button" role="tab" id="tabStudent" aria-selected="true">دانش‌آموز</button>
         <button type="button" role="tab" id="tabTeacher" aria-selected="false">معلم</button>
@@ -88,19 +135,8 @@
         <button class="btn" id="tGo" type="submit">ورود</button>
         <button class="link" id="tSwap" type="button">معلم جدید؟ ثبت‌نام</button>
       </form>
-      </details>
     </div>
-  </div></section>
-
-  <section class="sec alt"><div class="wrap">
-    <p class="kick">چطوری کار می‌کنه</p><h2 class="sh">سه قدم، بدون آموزش</h2>
-    <ol class="steps">
-      <li><b>۱</b><div><h3>معلم درس رو می‌ذاره</h3><p>اسم درس، جزوه و صوت سبک (با حجمشون)، و لینک ویدیو از جایی که کلاس برگزار می‌شه.</p></div></li>
-      <li><b>۲</b><div><h3>بچه‌ها می‌خونن و می‌پرسن</h3><p>با کد کلاس وارد می‌شن، نسخه‌ی سبک رو می‌گیرن و سوالشون رو با نوشته، عکس یا صدا می‌پرسن.</p></div></li>
-      <li><b>۳</b><div><h3>معلم یه‌جا جواب می‌ده</h3><p>سوال‌ها و جزوه‌های پیشنهادی اول معلم می‌بینه و تأیید می‌کنه، بعد برای همه می‌ذاره.</p></div></li>
-    </ol>
-  </div></section>
-  <footer class="foot"><div class="wrap">کلاس‌یار</div></footer>
+  </dialog>
 </div>
 
 <!-- ===== برنامه ===== -->

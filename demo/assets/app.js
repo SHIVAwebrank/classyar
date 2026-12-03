@@ -36,7 +36,7 @@
   function landing() {
     $("#boot").hidden = true; $("#app").hidden = true; $("#landing").hidden = false;
     sMode = "login"; tMode = "login"; paintStudent(); paintTeacher(); $("#sPass").value = ""; $("#tPass").value = ""; $("#sGo").disabled = false; $("#tGo").disabled = false;
-    var qc = new URLSearchParams(location.search).get("c"); if (!qc) { try { qc = localStorage.getItem("cy-code"); if (qc) $("#sNick").value = localStorage.getItem("cy-nick") || ""; } catch (e) {} } if (qc && !$("#sCode").value) { $("#sCode").value = qc.toUpperCase().slice(0, 12); lookup(); }
+    var qc = new URLSearchParams(location.search).get("c"); if (!qc) { try { qc = localStorage.getItem("cy-code"); if (qc) $("#sNick").value = localStorage.getItem("cy-nick") || ""; } catch (e) {} } if (qc && !$("#sCode").value) { $("#sCode").value = qc.toUpperCase().slice(0, 12); lookup(); if (new URLSearchParams(location.search).get("c")) cyOpenLogin("student"); }
   }
   var lt = null;
   function lookup() {
@@ -52,6 +52,7 @@
   }
   function paintStudent() { var r = sMode === "register"; $("#sTitle").textContent = r ? "ساخت حساب دانش‌آموز" : "ورود دانش‌آموز"; $("#sGo").textContent = r ? "ساخت حساب و ورود" : "ورود"; $("#sSwap").textContent = r ? "قبلاً حساب ساختی؟ وارد شو" : "اولین باره؟ حساب بساز"; $("#sPassHint").hidden = !r; $("#sPass").autocomplete = r ? "new-password" : "current-password"; setMsg("#sMsg", ""); }
   function paintTeacher() { var r = tMode === "register"; $("#tTitle").textContent = r ? "ثبت‌نام معلم" : "ورود معلم"; $("#tGo").textContent = r ? "ساخت کلاس و ورود" : "ورود"; $("#tSwap").textContent = r ? "قبلاً ثبت‌نام کردی؟ وارد شو" : "معلم جدید؟ ثبت‌نام"; $("#tNew").hidden = !r; setMsg("#tMsg", ""); }
+  window.cyOpenLogin = function (role) { var d = document.getElementById("loginDlg"); if (role) selectRole(role); if (d && !d.open) d.showModal(); };
   function wireLanding() {
     $("#tabStudent").onclick = function () { selectRole("student"); }; $("#tabTeacher").onclick = function () { selectRole("teacher"); };
     $("#sSwap").onclick = function () { sMode = sMode === "login" ? "register" : "login"; paintStudent(); };
@@ -83,6 +84,7 @@
     return { notes: S.notes.filter(function (n) { return !n.approved; }).length, qa: S.qs.filter(function (q) { return !q.approved; }).length + pa, help: S.helps.filter(function (h) { return !h.done; }).length };
   }
   function enter() {
+    var ld = document.getElementById("loginDlg"); if (ld && ld.open) ld.close();
     return api("state").then(function (j) {
       S = j; view = (location.hash || "").slice(1) || "home"; if (!navItems().some(function (x) { return x[0] === view; })) view = "home";
       $("#boot").hidden = true; $("#landing").hidden = true; $("#app").hidden = false; renderApp(); startPoll();
