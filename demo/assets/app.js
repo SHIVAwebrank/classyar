@@ -129,6 +129,18 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
     function fallback() { var ta = el("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { toast("کپی نشد؛ خودت انتخاب کن.", 1); } ta.remove(); }
   }
+  function shareText(text, title) {
+    if (navigator.share) { navigator.share({ text: text, title: title || "کلاس‌یار" }).catch(function () {}); return; }
+    copy(text, "پیام کپی شد؛ تو گروه بذارش");
+  }
+  var installEv = null; window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEv = e; });
+  function installCard(p) {
+    try { if (localStorage.getItem("cy-noinstall") || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone) return; } catch (e) {}
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), c = el("section", "card"); c.style.cssText = "display:grid;gap:8px";
+    c.appendChild(el("h2", "", "با یه لمس بازش کن")); c.appendChild(el("p", "hint", ios ? "تو سافاری دکمه‌ی «اشتراک‌گذاری» رو بزن و «Add to Home Screen» رو انتخاب کن. بعدش آیکن کلاس‌یار رو صفحه‌ی گوشیته." : "کلاس‌یار رو به صفحه‌ی اصلی گوشی اضافه کن تا مثل یه برنامه بازش کنی و لازم نباشه لینک رو دنبال کنی."));
+    var r = el("div", "acts"); if (!ios) r.appendChild(btn("افزودن به صفحه‌ی اصلی", "", function () { if (installEv) { installEv.prompt(); installEv = null; c.remove(); } else toast("از منوی مرورگر، «Add to Home screen» رو بزن."); }));
+    r.appendChild(btn("بعداً", "ghost", function () { try { localStorage.setItem("cy-noinstall", "1"); } catch (e) {} c.remove(); })); c.appendChild(r); p.appendChild(c);
+  }
   function stats(p, arr) { var w = el("div", "stats"); arr.forEach(function (x) { var d = el("div", "stat"), i = el("span", "si"); i.appendChild(svg(IC[x[0]])); var t = el("div"); t.append(el("b", "", fa(x[1])), el("small", "", x[2])); d.append(i, t); w.appendChild(d); }); p.appendChild(w); }
   function mediaView(x, host) {
     if (x.img) { var i = el("img", "qimg"); i.src = x.img; i.alt = "عکس پیوست"; host.appendChild(i); }
@@ -220,6 +232,7 @@
     var h = el("section", "card"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "", "به کلاس «" + S.cls.name + "» خوش اومدی.")); p.appendChild(h);
     if (S.cls.notice) { var n = el("div", "note info"); n.appendChild(el("b", "", "اطلاعیه‌ی معلم: ")); n.append(S.cls.notice); p.appendChild(n); }
     closedCard(p);
+    installCard(p);
     guide(p, "از کجا شروع کنم؟", [
       { t: "درس و جزوه رو بگیر", s: S.packs.length ? fa(S.packs.length) + " درس گذاشته شده" : "هنوز درسی نیست", b: "درس‌ها", go: function () { go("packs"); } },
       { t: "سوال داری؟ بپرس", s: "با نوشته، عکس یا صدا. معلم جواب می‌ده.", b: "سوال جدید", go: function () { go("qa"); } },
@@ -234,7 +247,8 @@
   function homeT(p) {
     var inviteLink = location.origin + location.pathname.replace(/[^/]*$/, "") + "?c=" + S.cls.code;
     var cb = el("div", "codebox"), l = el("div"); l.appendChild(el("small", "hint", "کد کلاس (به بچه‌ها بده)")); l.appendChild(el("div", "big", S.cls.code));
-    var a = el("div", "acts"); a.append(btn("کپی کد", "ghost", function () { copy(S.cls.code, "کد کپی شد"); }), btn("کپی پیام دعوت", "", function () { copy("برای ورود به کلاس «" + S.cls.name + "» این لینک رو باز کن و حساب بساز:\n" + inviteLink + "\nکد کلاس: " + S.cls.code + "\n(لازم نیست اسم واقعیت رو بنویسی.)", "پیام دعوت کپی شد"); }));
+    var a = el("div", "acts"); var invMsg = "برای ورود به کلاس «" + S.cls.name + "» این لینک رو باز کن و حساب بساز:\n" + inviteLink + "\nکد کلاس: " + S.cls.code + "\n(لازم نیست اسم واقعیت رو بنویسی.)";
+    a.append(btn("کپی کد", "ghost", function () { copy(S.cls.code, "کد کپی شد"); }), btn("فرستادن تو پیام‌رسان", "", function () { shareText(invMsg); }), btn("کپی پیام دعوت", "ghost", function () { copy("برای ورود به کلاس «" + S.cls.name + "» این لینک رو باز کن و حساب بساز:\n" + inviteLink + "\nکد کلاس: " + S.cls.code + "\n(لازم نیست اسم واقعیت رو بنویسی.)", "پیام دعوت کپی شد"); }));
     cb.append(l, a); p.appendChild(cb);
     var c = counts(); stats(p, [["q", c.qa + c.notes, "منتظر تأیید"], ["help", c.help, "درخواست کمک باز"], ["users", S.students.length, "دانش‌آموز"]]);
     var pend = c.qa + c.notes;
@@ -249,7 +263,7 @@
     if (S.cls.closed) {
       cl.appendChild(el("p", "good", "تعطیلی فعاله. بچه‌ها بالای صفحه‌شون درس و تمرین رو می‌بینن."));
       var msg = closeMsg(inviteLink); var box = el("p", "note info", msg); box.style.whiteSpace = "pre-wrap"; cl.appendChild(box);
-      var ac = el("div", "acts"); ac.append(btn("کپی پیام گروه", "", function () { copy(msg, "پیام کپی شد"); }), btn("لغو تعطیلی", "ghost", function () { act({ type: "closed.clear" }, "تعطیلی لغو شد."); })); cl.appendChild(ac);
+      var ac = el("div", "acts"); ac.append(btn("فرستادن به گروه", "", function () { shareText(msg); }), btn("کپی پیام گروه", "ghost", function () { copy(msg, "پیام کپی شد"); }), btn("لغو تعطیلی", "ghost", function () { act({ type: "closed.clear" }, "تعطیلی لغو شد."); })); cl.appendChild(ac);
     } else if (!S.packs.length) cl.appendChild(el("p", "hint", "اول از بخش «درس‌ها» یه درس بذار."));
     else {
       cl.appendChild(el("p", "hint", "درس امروز و چندتا تمرین رو برای بچه‌ها می‌ذاری و یه پیام آماده برای گروه ساخته می‌شه."));

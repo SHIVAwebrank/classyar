@@ -7,6 +7,9 @@
 <meta name="description" content="کلاس تعطیل شد؟ درس تعطیل نمی‌شه. درس سبک، تمرین، سوال و جواب و درخواست کمک، یه‌جا.">
 <meta name="theme-color" content="#14352c">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/app.css">
 </head>
@@ -156,5 +159,6 @@
 <dialog id="dlg" class="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div><div class="acts"><button class="btn sm" value="ok" id="dlgOk">باشه</button><button class="btn sm ghost" value="cancel">بی‌خیال</button></div></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="assets/mock.js"></script><script src="assets/app.js"></script>
+<script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="127.0.0.1"||location.hostname==="localhost"))addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
 </body>
 </html>
