@@ -3,11 +3,11 @@
   var KEY = "cy-demo-v1", now = function () { return Math.floor(Date.now() / 1000); };
   function seed() {
     var t = now();
-    return { seq: 100, role: "", name: "", cls: { name: "شیمی کنکور (نمونه)", code: "DEMO42", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null },
-      packs: [{ id: 1, ts: t - 7200, title: "گرمای ویژه", items: [{ type: "pdf", label: "جزوه‌ی گرمای ویژه (PDF)", mb: 0.03, url: "sample.pdf" }] }],
-      notes: [{ id: 1, ts: t - 86400, title: "جدول گرمای ویژه‌ی چند ماده", text: "یه جدول خلاصه برای حفظ کردن.", url: "sample.pdf", approved: 0, by_teacher: 0, mine: 0, who: "سارا" }],
-      qs: [{ id: 1, ts: t - 5000, title: "چرا آب دیر داغ می‌شه؟", tag: "ترمودینامیک", text: "گرمای ویژه‌ی آب چرا از بقیه بیشتره؟", img: "", aud: "", approved: 1, pin: 0, mine: 0, answers: [{ id: 1, ts: t - 4000, text: "چون پیوند هیدروژنی بین مولکول‌هاش انرژی زیادی جذب می‌کنه، قبل از اینکه دما بالا بره.", img: "", aud: "", approved: 1, best: 1, teacher: 1, mine: 0 }] },
-             { id: 2, ts: t - 900, title: "فرمول Q رو کی باید استفاده کنم؟", tag: "ترمودینامیک", text: "", img: "", aud: "", approved: 0, pin: 0, mine: 0, who: "علی", answers: [] }],
+    return { seq: 100, role: "", name: "", cls: { name: "کلاس نمونه", code: "DEMO42", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null },
+      packs: [{ id: 1, ts: t - 7200, title: "راهنمای شروع (درس نمونه)", items: [{ type: "pdf", label: "راهنمای دانش‌آموز (PDF)", mb: 0.03, url: "sample.pdf" }] }],
+      notes: [{ id: 1, ts: t - 86400, title: "خلاصه‌ی فصل اول", text: "یه خلاصه‌ی یک‌صفحه‌ای برای مرور قبل از امتحان.", url: "sample.pdf", approved: 0, by_teacher: 0, mine: 0 }],
+      qs: [{ id: 1, ts: t - 5000, title: "چطوری سوالم رو با عکس بپرسم؟", tag: "راهنما", text: "می‌خوام عکس سوال کتاب رو بذارم.", img: "", aud: "", approved: 1, pin: 0, mine: 0, answers: [{ id: 1, ts: t - 4000, text: "تو بخش «سوال و جواب» روی «سوال جدید» بزن و بعد «عکس بذار». عکس خودش کوچیک می‌شه که دیتای زیادی نخوره.", img: "", aud: "", approved: 1, best: 1, teacher: 1, mine: 0 }] },
+             { id: 2, ts: t - 900, title: "فایل‌های درس کجاست؟", tag: "راهنما", text: "", img: "", aud: "", approved: 0, pin: 0, mine: 0, answers: [] }],
       helps: [], students: [{ id: 1, nick: "سارا", created: t - 90000 }, { id: 2, nick: "علی", created: t - 60000 }] };
   }
   var D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!D || !D.cls) D = seed();
