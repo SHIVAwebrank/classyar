@@ -10,6 +10,9 @@ function cfg(): array {
   return $c;
 }
 
+const UPLOAD_MAX_MB = 25;
+const UPLOAD_TYPES = ['pdf' => 'application/pdf', 'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg', 'wav' => 'audio/wav', 'webm' => 'audio/webm'];
+
 function db(): PDO {
   static $pdo = null;
   if ($pdo) return $pdo;
@@ -64,6 +67,9 @@ function migrate(PDO $d): void {
     id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL, need TEXT NOT NULL, note TEXT NOT NULL, contact TEXT NOT NULL DEFAULT '',
     reply TEXT NOT NULL DEFAULT '', done INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS files(
+    name TEXT PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    mime TEXT NOT NULL, size INTEGER NOT NULL, orig TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);
   ");
 }
 

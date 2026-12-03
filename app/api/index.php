@@ -13,6 +13,8 @@ try {
     case 'login_student':    post_only(); do_login_student(); break;
     case 'login_teacher':    post_only(); do_login_teacher(); break;
     case 'register_teacher': post_only(); do_register_teacher(); break;
+    case 'upload':           post_only(); do_upload(require_user()); break;
+    case 'file':             if ($method !== 'GET') fail('روش نامعتبر.', 405); do_file(require_user()); break;
     case 'logout':           post_only(); do_logout(); break;
     case 'change_password':  post_only(); do_change_password(require_user()); break;
     case 'act':              post_only(); do_act(require_user()); break;
@@ -221,7 +223,7 @@ function do_act(array $u): void {
     case 'pack.create': {
       need_teacher($u); $title = str($b['title'] ?? '', 80, 3); $items = [];
       $mb = fn($v) => (is_numeric($v) && (float)$v > 0 && (float)$v < 5000) ? round((float)$v, 1) : null;
-      $pu = http_url($b['pdf_url'] ?? ''); $au = http_url($b['audio_url'] ?? ''); $vu = http_url($b['video_url'] ?? '');
+      $pu = file_or_url($b['pdf_url'] ?? '', $cid, ['pdf']); $au = file_or_url($b['audio_url'] ?? '', $cid, ['mp3', 'm4a', 'ogg', 'wav', 'webm']); $vu = http_url($b['video_url'] ?? '');
       if ($pu !== '') $items[] = ['pdf', 'جزوه‌ی خلاصه', $mb($b['pdf_mb'] ?? null), $pu];
       if ($au !== '') $items[] = ['audio', 'توضیح صوتی', $mb($b['audio_mb'] ?? null), $au];
       if ($vu !== '') $items[] = ['video', 'ویدیوی کلاس', null, $vu];
@@ -266,4 +268,70 @@ function do_act(array $u): void {
     default: fail('کار نامعتبر.');
   }
   out(['ok' => true]);
+}
+
+function do_upload(array $u): void {
+  need_teacher($u);
+  $f = $_FILES['file'] ?? null;
+  if (!$f || !is_array($f)) fail('فایلی نیومد.');
+  $e = (int)($f['error'] ?? 0);
+  if ($e === UPLOAD_ERR_INI_SIZE || $e === UPLOAD_ERR_FORM_SIZE) fail('فایل از حد مجاز سرور بزرگ‌تره. (حداکثر ' . UPLOAD_MAX_MB . ' مگابایت؛ اگه سرور کمتر اجازه می‌ده باید تنظیمش رو بالا ببری.)');
+  if ($e !== UPLOAD_ERR_OK || !is_uploaded_file((string)$f['tmp_name'])) fail('آپلود نشد. دوباره امتحان کن.');
+  $size = (int)$f['size'];
+  if ($size <= 0) fail('فایل خالیه.');
+  if ($size > UPLOAD_MAX_MB * 1048576) fail('فایل بزرگ‌تر از ' . UPLOAD_MAX_MB . ' مگابایته.');
+  $orig = (string)($f['name'] ?? '');
+  $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
+  if ($ext === 'mpeg' || $ext === 'mpga') $ext = 'mp3';
+  if (!isset(UPLOAD_TYPES[$ext])) fail('فقط PDF و صوت (mp3، m4a، ogg، wav) قبوله.');
+  $head = (string)file_get_contents((string)$f['tmp_name'], false, null, 0, 12);
+  $okMagic = match ($ext) {
+    'pdf' => str_starts_with($head, '%PDF'),
+    'mp3' => str_starts_with($head, 'ID3') || (strlen($head) > 1 && ord($head[0]) === 0xFF && (ord($head[1]) & 0xE0) === 0xE0),
+    'm4a' => substr($head, 4, 4) === 'ftyp',
+    'ogg' => str_starts_with($head, 'OggS'),
+    'wav' => str_starts_with($head, 'RIFF'),
+    'webm' => str_starts_with($head, "\x1A\x45\xDF\xA3"),
+    default => false,
+  };
+  if (!$okMagic) fail('محتوای فایل با پسوندش نمی‌خونه.');
+  $dir = __DIR__ . '/../data/files';
+  if (!is_dir($dir) && !@mkdir($dir, 0775, true)) fail('پوشه‌ی فایل‌ها ساخته نشد.', 500);
+  $name = bin2hex(random_bytes(16)) . '.' . $ext;
+  if (!move_uploaded_file((string)$f['tmp_name'], $dir . '/' . $name)) fail('ذخیره نشد.', 500);
+  db()->prepare('INSERT INTO files(name,class_id,mime,size,orig,ts) VALUES(?,?,?,?,?,?)')
+    ->execute([$name, (int)$u['class_id'], UPLOAD_TYPES[$ext], $size, mb_substr($orig, 0, 120), time()]);
+  out(['url' => 'api/index.php?a=file&f=' . $name, 'mb' => max(0.1, round($size / 1048576, 1)), 'type' => $ext === 'pdf' ? 'pdf' : 'audio', 'name' => mb_substr($orig, 0, 120)]);
+}
+
+function do_file(array $u): void {
+  $n = (string)($_GET['f'] ?? '');
+  if (!preg_match('~^[a-f0-9]{32}\.(pdf|mp3|m4a|ogg|wav|webm)$~', $n)) fail('پیدا نشد.', 404);
+  $s = db()->prepare('SELECT * FROM files WHERE name = ? AND class_id = ?'); $s->execute([$n, (int)$u['class_id']]); $r = $s->fetch();
+  $path = __DIR__ . '/../data/files/' . $n;
+  if (!$r || !is_file($path)) fail('پیدا نشد.', 404);
+  $size = filesize($path); $start = 0; $end = $size - 1;
+  header('Content-Type: ' . $r['mime']); header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, max-age=3600'); header('Accept-Ranges: bytes');
+  header('Content-Disposition: inline; filename="' . $n . '"');
+  if (isset($_SERVER['HTTP_RANGE']) && preg_match('~^bytes=(\d*)-(\d*)$~', $_SERVER['HTTP_RANGE'], $m) && ($m[1] !== '' || $m[2] !== '')) {
+    if ($m[1] === '') { $start = max(0, $size - (int)$m[2]); } else { $start = (int)$m[1]; if ($m[2] !== '') $end = min($end, (int)$m[2]); }
+    if ($start > $end || $start >= $size) { http_response_code(416); header("Content-Range: bytes */$size"); exit; }
+    http_response_code(206); header("Content-Range: bytes $start-$end/$size");
+  }
+  header('Content-Length: ' . ($end - $start + 1));
+  $fh = fopen($path, 'rb'); fseek($fh, $start); $left = $end - $start + 1;
+  while ($left > 0 && !feof($fh)) { $chunk = fread($fh, min(8192, $left)); if ($chunk === false) break; echo $chunk; $left -= strlen($chunk); }
+  fclose($fh); exit;
+}
+
+/** لینک بیرونی (http/https) یا فایلی که همین کلاس آپلود کرده. */
+function file_or_url(mixed $v, int $cid, array $exts): string {
+  $v = str($v, 400);
+  if (preg_match('~^api/index\.php\?a=file&f=([a-f0-9]{32}\.([a-z0-9]+))$~', $v, $m)) {
+    if (!in_array($m[2], $exts, true)) fail('نوع فایل با این بخش نمی‌خونه.');
+    $s = db()->prepare('SELECT 1 FROM files WHERE name = ? AND class_id = ?'); $s->execute([$m[1], $cid]);
+    if (!$s->fetchColumn()) fail('این فایل پیدا نشد.');
+    return $v;
+  }
+  return http_url($v);
 }
