@@ -1,14 +1,13 @@
 /* بک‌اند نمونه: همه‌چیز فقط تو مرورگر خود بازدیدکننده ذخیره می‌شه (localStorage). */
 (function () {
-  var KEY = "cy-demo-v1", now = function () { return Math.floor(Date.now() / 1000); };
+  var KEY = "cy-demo-v2", now = function () { return Math.floor(Date.now() / 1000); };
   function seed() {
     var t = now();
     return { seq: 100, role: "", name: "", cls: { name: "کلاس نمونه", code: "DEMO42", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null },
       packs: [{ id: 1, ts: t - 7200, title: "راهنمای شروع (درس نمونه)", items: [{ type: "pdf", label: "راهنمای دانش‌آموز (PDF)", mb: 0.03, url: "sample.pdf" }] }],
       notes: [{ id: 1, ts: t - 86400, title: "خلاصه‌ی فصل اول", text: "یه خلاصه‌ی یک‌صفحه‌ای برای مرور قبل از امتحان.", url: "sample.pdf", approved: 0, by_teacher: 0, mine: 0 }],
-      qs: [{ id: 1, ts: t - 5000, title: "چطوری سوالم رو با عکس بپرسم؟", tag: "راهنما", text: "می‌خوام عکس سوال کتاب رو بذارم.", img: "", aud: "", approved: 1, pin: 0, mine: 0, answers: [{ id: 1, ts: t - 4000, text: "تو بخش «سوال و جواب» روی «سوال جدید» بزن و بعد «عکس بذار». عکس خودش کوچیک می‌شه که دیتای زیادی نخوره.", img: "", aud: "", approved: 1, best: 1, teacher: 1, mine: 0 }] },
-             { id: 2, ts: t - 900, title: "فایل‌های درس کجاست؟", tag: "راهنما", text: "", img: "", aud: "", approved: 0, pin: 0, mine: 0, answers: [] }],
-      helps: [], students: [{ id: 1, nick: "سارا", created: t - 90000 }, { id: 2, nick: "علی", created: t - 60000 }] };
+      qs: [{ id: 1, ts: t - 5000, title: "چطوری سوالم رو با عکس بپرسم؟", tag: "راهنما", text: "می‌خوام عکس سوال کتاب رو بذارم.", img: "", aud: "", approved: 1, pin: 0, mine: 0, answers: [{ id: 1, ts: t - 4000, text: "تو بخش «سوال و جواب» روی «سوال جدید» بزن و بعد «عکس بذار». عکس خودش کوچیک می‌شه که دیتای زیادی نخوره.", img: "", aud: "", approved: 1, best: 1, teacher: 1, mine: 0 }] }],
+      helps: [{ id: 2, ts: t - 3000, need: "book", note: "کتاب این ترم رو گیرم نمیاد.", contact: "", reply: "", done: 0 }], students: [{ id: 1, nick: "سارا", created: t - 90000 }] };
   }
   var D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!D || !D.cls) D = seed();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
@@ -61,5 +60,8 @@
     return reply({ error: "پیدا نشد." }, 404);
   };
   window.cyDemoLogin = function (role) { D.role = role; D.name = role === "teacher" ? "استاد نمونه" : "دانش‌آموز نمونه"; save(); location.hash = ""; location.reload(); };
+  /* تو نمونه، «تغییر رمز» معنی نداره؛ جاش یه دکمه برای جابه‌جایی بین معلم و دانش‌آموز می‌ذاریم. */
+  function swap() { if (!D.role) return; ["pwBtn", "pwBtn2"].forEach(function (id) { var e = document.getElementById(id); if (!e || e.dataset.demo === D.role) return; e.dataset.demo = D.role; e.textContent = "دیدن به‌عنوان " + (D.role === "teacher" ? "دانش‌آموز" : "معلم"); e.onclick = function (ev) { ev.stopImmediatePropagation(); window.cyDemoLogin(D.role === "teacher" ? "student" : "teacher"); }; }); }
+  setInterval(swap, 400);
   window.cyDemoReset = function () { localStorage.removeItem(KEY); location.reload(); };
 })();
