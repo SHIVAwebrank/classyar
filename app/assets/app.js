@@ -183,7 +183,7 @@
 
   function closedCard(p) {
     var z = S.cls.closed; if (!z) return; var k = S.packs.filter(function (x) { return x.id === z.pack_id; })[0];
-    var c = el("section", "card"); c.style.borderColor = "#a78bfa"; c.appendChild(el("h2", "", "امروز کلاس تعطیله، ولی درس جا نمی‌مونه"));
+    var c = el("section", "card"); c.style.borderColor = "#8fc4b3"; c.appendChild(el("h2", "", "امروز کلاس تعطیله، ولی درس جا نمی‌مونه"));
     if (z.note) c.appendChild(el("p", "", z.note));
     var g = el("div"); g.style.cssText = "display:grid;gap:10px;margin-top:10px";
     if (k) { g.appendChild(el("h3", "", "۱. درس امروز: " + k.title)); packItems(k, g); }
@@ -356,7 +356,7 @@
     }
     head(p, "درخواست کمک", "فقط معلم می‌بینه. اسم و شماره لازم نیست. تصمیم با معلمه و سایت پول نگه نمی‌داره.");
     var c = el("section", "card"), f = el("form", "form"); f.noValidate = true; var n = el("select"); Object.keys(NEEDS).forEach(function (k) { var o = el("option", "", NEEDS[k]); o.value = k; n.appendChild(o); });
-    var note = el("textarea"); note.maxLength = 400; note.placeholder = "چی لازم داری؟ مثلاً «کتاب شیمی دوازدهم» یا «دیتا برای کلاس آنلاین»"; var ct = inp("text", 60); var sb = btn("ارسال به معلم", "", null); sb.type = "submit";
+    var note = el("textarea"); note.maxLength = 400; note.placeholder = "چی لازم داری؟ مثلاً «کتاب درسی یا جزوه» یا «دیتا برای کلاس آنلاین»"; var ct = inp("text", 60); var sb = btn("ارسال به معلم", "", null); sb.type = "submit";
     f.append(field("نوع کمک", n), field("توضیح کوتاه", note), field("اگه می‌خوای جوابتو بگیری، راه تماس", ct, 1), sb);
     f.onsubmit = function (ev) { ev.preventDefault(); if (note.value.trim().length < 3) return toast("یکم توضیح بنویس.", 1); sb.disabled = true; act({ type: "help.create", need: n.value, note: note.value, contact: ct.value }, "فرستاده شد. معلم خودش تصمیم می‌گیره.").catch(function () { sb.disabled = false; }); };
     c.appendChild(f); p.appendChild(c);
