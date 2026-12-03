@@ -140,3 +140,31 @@ details.nw>form{padding-bottom:16px}
 
 @media(min-width:901px){#pwBtn2,#outBtn2{display:none}}
 .apptop .acts{flex-wrap:nowrap}
+
+/* ===== صفحه‌ی اول: روشن و سبک (v2) ===== */
+#landing{background:#fff}
+#landing .top{background:rgba(255,255,255,.86);backdrop-filter:blur(10px);color:var(--ink);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+#landing .logo{font-size:1.1rem;color:var(--ink)}
+#landing .hero{background:radial-gradient(900px 420px at 85% -10%,#e9defe 0,rgba(233,222,254,0) 70%),radial-gradient(700px 380px at 0% 100%,#f1e9ff 0,rgba(241,233,255,0) 70%),#fff;animation:none;color:var(--fg);padding-block:44px 64px}
+#landing .eyebrow{display:inline-block;background:var(--soft);color:var(--p);border:1px solid var(--line);border-radius:999px;padding:2px 14px;font-size:.82rem;font-weight:800;margin:0}
+#landing .hero h1{color:var(--ink);font-size:clamp(2rem,5.4vw,3.2rem);line-height:1.45;margin:14px 0 12px}
+#landing .hero h1 em{font-style:normal;background:linear-gradient(90deg,#5b21b6,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+#landing .lead{color:var(--muted);font-size:1.05rem;max-width:50ch}
+#landing .pills li{background:#fff;color:var(--p);border:1px solid var(--line);box-shadow:0 2px 8px rgba(76,29,149,.06);font-weight:700}
+#landing .herogrid{grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}
+.art{width:100%;max-width:440px;height:auto;display:block;margin:26px auto 0}
+.art .card{animation:fl 6s ease-in-out infinite}.art .blob.b1{animation:fl 9s ease-in-out infinite reverse}.art .blob.b2{animation:fl 11s ease-in-out infinite}
+.art .chip.c1{animation:fl 5s ease-in-out infinite}.art .chip.c2{animation:fl 7s ease-in-out -2s infinite}
+.art .wave rect{transform-box:fill-box;transform-origin:center;animation:wv 1.1s ease-in-out infinite}
+.art .wave rect:nth-child(2n){animation-delay:.25s}.art .wave rect:nth-child(3n){animation-delay:.5s}
+.art .tick{stroke-dasharray:16;animation:tk 3.2s ease-in-out infinite}
+@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes wv{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+@keyframes tk{0%,12%{stroke-dashoffset:16}35%,100%{stroke-dashoffset:0}}
+#landing .logincard{box-shadow:0 18px 50px rgba(76,29,149,.14);border-radius:24px}
+#landing .sec{padding-block:56px}#landing .sec.alt{background:linear-gradient(#faf7ff,#f3eeff)}
+#landing .foot{background:#fff;color:var(--muted);border-top:1px solid var(--line)}
+@media(max-width:860px){#landing .herogrid{grid-template-columns:minmax(0,1fr);gap:8px}.art{max-width:340px;margin-top:6px}#landing .hero{padding-block:28px 40px}}
+.art{direction:ltr}
+.fold{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.fold summary{cursor:pointer;font-weight:700;color:var(--p);padding:6px 0}.fold[open] summary{margin-bottom:12px}
+#landing .hero h1{font-size:clamp(1.9rem,4.4vw,2.7rem)}#landing .lead{font-size:1rem}#landing .hero{padding-block:36px 48px}.art{max-width:380px;margin-top:18px}
