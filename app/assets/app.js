@@ -90,7 +90,7 @@
       $("#boot").hidden = true; $("#landing").hidden = true; $("#app").hidden = false; renderApp(); startPoll();
     });
   }
-  function startPoll() { clearInterval(poll); poll = setInterval(function () { if (document.hidden || !S) return; if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if ($(".recbar:not([hidden])")) return; refresh(true); }, 30000); }
+  function startPoll() { clearInterval(poll); poll = setInterval(function () { if (document.hidden || !S) return; if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; if ($(".recbar:not([hidden])") || $("#main details.nw[open]") || Array.prototype.some.call(document.querySelectorAll("#main input:not([type=checkbox]), #main textarea"), function (x) { return x.value; })) return; refresh(true); }, 30000); }
   function refresh(quiet) {
     return api("state").then(function (j) { S = j; renderApp(); }, function (e) { if (e.status === 401) { S = null; landing(); } else if (!quiet) toast(e.message, 1); });
   }
@@ -208,10 +208,23 @@
     });
   }
 
+  function guide(p, title, steps) {
+    var c = el("section", "card guide"); c.appendChild(el("h2", "", title)); var ol = el("ol", "gsteps");
+    steps.forEach(function (x, i) {
+      var li = el("li", x.done ? "done" : ""), n = el("span", "gn", x.done ? "✓" : fa(i + 1)), t = el("div", "gt"); t.appendChild(el("b", "", x.t)); if (x.s) t.appendChild(el("small", "", x.s));
+      li.append(n, t); if (x.go) { var b = btn(x.b || "برو", x.done ? "ghost" : "", x.go); li.appendChild(b); } ol.appendChild(li);
+    });
+    c.appendChild(ol); p.appendChild(c);
+  }
   function homeS(p) {
     var h = el("section", "card"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "", "به کلاس «" + S.cls.name + "» خوش اومدی.")); p.appendChild(h);
     if (S.cls.notice) { var n = el("div", "note info"); n.appendChild(el("b", "", "اطلاعیه‌ی معلم: ")); n.append(S.cls.notice); p.appendChild(n); }
     closedCard(p);
+    guide(p, "از کجا شروع کنم؟", [
+      { t: "درس و جزوه رو بگیر", s: S.packs.length ? fa(S.packs.length) + " درس گذاشته شده" : "هنوز درسی نیست", b: "درس‌ها", go: function () { go("packs"); } },
+      { t: "سوال داری؟ بپرس", s: "با نوشته، عکس یا صدا. معلم جواب می‌ده.", b: "سوال جدید", go: function () { go("qa"); } },
+      { t: "کمک لازم داری؟", s: "فقط معلم می‌بینه.", b: "کمک", go: function () { go("help"); } }
+    ]);
     var un = S.qs.filter(function (q) { return q.approved && !q.answers.some(function (a) { return a.approved; }); }).length;
     stats(p, [["book", S.packs.length, "درس"], ["file", S.notes.filter(function (x) { return x.approved; }).length, "جزوه"], ["q", un, "سوال بی‌جواب"]]);
     var last = S.packs[0]; if (last) { var c = el("section", "card"); c.appendChild(el("h2", "", "آخرین درس")); c.appendChild(el("h3", "", last.title)); c.appendChild(el("p", "hint", ago(last.ts))); var g = el("div"); g.style.cssText = "display:grid;gap:8px;margin-top:10px"; packItems(last, g); c.appendChild(g); p.appendChild(c); }
@@ -224,6 +237,12 @@
     var a = el("div", "acts"); a.append(btn("کپی کد", "ghost", function () { copy(S.cls.code, "کد کپی شد"); }), btn("کپی پیام دعوت", "", function () { copy("برای ورود به کلاس «" + S.cls.name + "» این لینک رو باز کن و حساب بساز:\n" + inviteLink + "\nکد کلاس: " + S.cls.code + "\n(لازم نیست اسم واقعیت رو بنویسی.)", "پیام دعوت کپی شد"); }));
     cb.append(l, a); p.appendChild(cb);
     var c = counts(); stats(p, [["q", c.qa + c.notes, "منتظر تأیید"], ["help", c.help, "درخواست کمک باز"], ["users", S.students.length, "دانش‌آموز"]]);
+    var pend = c.qa + c.notes;
+    guide(p, "راه‌اندازی کلاس", [
+      { t: "کد کلاس رو به بچه‌ها بده", s: S.students.length ? fa(S.students.length) + " نفر وارد شدن" : "پیام دعوت رو کپی کن و تو گروه بذار", done: S.students.length > 0, b: "کپی پیام دعوت", go: function () { copy("برای ورود به کلاس «" + S.cls.name + "» این لینک رو باز کن و حساب بساز:\n" + inviteLink + "\nکد کلاس: " + S.cls.code + "\n(لازم نیست اسم واقعیت رو بنویسی.)", "پیام دعوت کپی شد"); } },
+      { t: "اولین درس رو بذار", s: "جزوه یا صوت سبک با لینک", done: S.packs.length > 0, b: "درس‌ها", go: function () { go("packs"); } },
+      { t: pend ? fa(pend) + " مورد منتظر تأیید توئه" : "سوال‌ها و جزوه‌های بچه‌ها رو تأیید کن", s: pend ? "تا تأیید نکنی بقیه نمی‌بینن" : "فعلاً چیزی منتظر نیست", done: !pend, b: "سوال‌ها", go: function () { go("qa"); } }
+    ]);
     var cols = el("div", "cols");
 
     var cl = el("section", "card"); cl.appendChild(el("h2", "", "امروز تعطیلیم"));
