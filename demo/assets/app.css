@@ -226,3 +226,5 @@ details.nw>form{padding-bottom:16px}
 #loginCard.logincard{box-shadow:none;border:0;padding:0;background:transparent;border-radius:0}
 .lp-dlg{padding:18px 16px 16px}.lp-dlg .seg{margin-top:34px}
 .lp-dlg{padding-top:56px}.lp-dlg .seg{margin-top:12px}.lp-x{top:12px}
+
+.fl{display:grid;gap:6px;margin-top:6px}.fl>span{font-weight:700;font-size:.9rem}.upl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.upl small{margin:0}

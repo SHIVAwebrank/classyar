@@ -45,6 +45,13 @@
   window.fetch = function (url, opt) {
     var m = /api\/index\.php\?a=([a-z_]+)/.exec(String(url)); if (!m) return real(url, opt);
     var a = m[1], b = {}; try { b = JSON.parse((opt && opt.body) || "{}"); } catch (e) {}
+    if (a === "upload") {
+      if (D.role !== "teacher") return reply({ error: "این کار فقط برای معلمه." }, 403);
+      var fl = opt && opt.body && opt.body.get && opt.body.get("file"); if (!fl) return reply({ error: "فایلی نیومد." }, 400);
+      if (!/\.(pdf|mp3|m4a|ogg|wav|webm)$/i.test(fl.name)) return reply({ error: "فقط PDF و صوت قبوله." }, 400);
+      if (fl.size > 1500000) return reply({ error: "تو نمونه فقط فایل تا ۱.۵ مگابایت قبول می‌شه. تو برنامه‌ی واقعی تا ۲۵ مگابایته." }, 400);
+      return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(reply({ url: fr.result, mb: Math.max(0.1, Math.round(fl.size / 104857.6) / 10) })); }; fr.readAsDataURL(fl); });
+    }
     if (a === "state") return D.role ? reply(view()) : reply({ error: "وارد نشدی." }, 401);
     if (a === "class_info") return /DEMO42/i.test(String(url)) ? reply({ name: D.cls.name }) : reply({ error: "این کد پیدا نشد." }, 404);
     if (a === "logout") { D.role = ""; save(); return reply({ ok: true }); }

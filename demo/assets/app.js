@@ -146,7 +146,17 @@
     if (x.img) { var i = el("img", "qimg"); i.src = x.img; i.alt = "عکس پیوست"; host.appendChild(i); }
     if (x.aud) { var a = el("audio"); a.controls = true; a.src = x.aud; host.appendChild(a); }
   }
-  function linkBtn(text, url) { var a = el("a", "btn sm ghost", text); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+  function linkBtn(text, url) {
+    var a = el("a", "btn sm ghost", text); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    if (url.indexOf("data:") === 0) a.addEventListener("click", function (ev) { ev.preventDefault(); var w = window.open("", "_blank"); fetch(url).then(function (r) { return r.blob(); }).then(function (b) { var u = URL.createObjectURL(b); if (w) w.location.href = u; else location.href = u; }); });
+    return a;
+  }
+  function upload(file) {
+    var fd = new FormData(); fd.append("file", file);
+    return fetch(API + "?a=upload", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "classyar" }, body: fd }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "آپلود نشد."); return j; });
+    }, function () { throw new Error("اینترنت وصل نیست یا سرور جواب نمی‌ده."); });
+  }
 
   /* عکس و صدا */
   function attach() {
@@ -296,9 +306,24 @@
       var d = el("details", "nw"); d.appendChild(el("summary", "", "درس جدید"));
       var f = el("form", "form"); f.noValidate = true; var ti = inp("text", 80), pu = inp("url", 400, "https://..."), pm = inp("text", 6, "مثلاً ۱.۵"), au = inp("url", 400, "https://..."), am = inp("text", 6, "مثلاً ۸"), vu = inp("url", 400, "https://...");
       [pu, au, vu].forEach(function (i) { i.dir = "ltr"; }); [pm, am].forEach(function (i) { i.inputMode = "decimal"; });
-      var r1 = el("div", "row2"); r1.append(field("لینک جزوه", pu, 1), field("حجم جزوه (مگابایت)", pm, 1)); var r2 = el("div", "row2"); r2.append(field("لینک صوت", au, 1), field("حجم صوت (مگابایت)", am, 1));
-      var sb = btn("انتشار درس", "", null); sb.type = "submit"; f.append(field("اسم درس", ti), r1, r2, field("لینک ویدیو (جایی که کلاس آنلاینه)", vu, 1), el("p", "hint", "فایل‌ها رو هر جا که دوست داری (مثلاً درایو یا هاست خودت) بذار و لینکش رو اینجا بنویس. حداقل یه لینک لازمه."), sb);
-      f.onsubmit = function (ev) { ev.preventDefault(); if (ti.value.trim().length < 3) return toast("اسم درس رو بنویس.", 1); sb.disabled = true; act({ type: "pack.create", title: ti.value, pdf_url: pu.value, pdf_mb: en(pm.value), audio_url: au.value, audio_mb: en(am.value), video_url: vu.value }, "درس منتشر شد.").catch(function () { sb.disabled = false; }); };
+      var sb = btn("انتشار درس", "", null); sb.type = "submit"; var busy = 0, got = { pdf: null, audio: null };
+      function picker(kind, accept, linkI, mbI) {
+        var w = el("div", "upl"), b = btn("انتخاب فایل", "ghost", null), fi = el("input"), st = el("small", "hint", ""); b.type = "button"; fi.type = "file"; fi.accept = accept; fi.hidden = true;
+        b.onclick = function () { fi.click(); };
+        linkI.addEventListener("input", function () { if (linkI.value) { got[kind] = null; st.textContent = ""; } });
+        fi.onchange = function () {
+          var x = fi.files && fi.files[0]; if (!x) return; if (x.size > 25 * 1048576) { toast("فایل بزرگ‌تر از ۲۵ مگابایته.", 1); fi.value = ""; return; }
+          b.disabled = true; busy++; sb.disabled = true; st.textContent = "در حال آپلود «" + x.name + "»...";
+          upload(x).then(function (j) { got[kind] = j.url; mbI.value = String(j.mb); linkI.value = ""; st.textContent = "✓ آپلود شد: " + x.name; }, function (e) { got[kind] = null; st.textContent = ""; toast(e.message, 1); })
+            .then(function () { b.disabled = false; fi.value = ""; if (--busy === 0) sb.disabled = false; });
+        };
+        w.append(b, fi, st); return w;
+      }
+      var r1 = el("div", "row2"); r1.append(field("یا لینک جزوه", pu, 1), field("حجم جزوه (مگابایت)", pm, 1)); var r2 = el("div", "row2"); r2.append(field("یا لینک صوت", au, 1), field("حجم صوت (مگابایت)", am, 1));
+      var h1 = el("div", "fl"); h1.appendChild(el("span", "", "جزوه (PDF)")); h1.appendChild(picker("pdf", ".pdf,application/pdf", pu, pm));
+      var h2 = el("div", "fl"); h2.appendChild(el("span", "", "صوت")); h2.appendChild(picker("audio", "audio/*,.mp3,.m4a,.ogg,.wav", au, am));
+      f.append(field("اسم درس", ti), h1, r1, h2, r2, field("لینک ویدیو (جایی که کلاس آنلاینه)", vu, 1), el("p", "hint", "فایل رو از گوشی یا کامپیوترت انتخاب کن (تا ۲۵ مگابایت) یا لینکش رو بنویس. ویدیو فقط با لینک. حداقل یه مورد لازمه."), sb);
+      f.onsubmit = function (ev) { ev.preventDefault(); if (busy) return; if (ti.value.trim().length < 3) return toast("اسم درس رو بنویس.", 1); sb.disabled = true; act({ type: "pack.create", title: ti.value, pdf_url: got.pdf || pu.value, pdf_mb: en(pm.value), audio_url: got.audio || au.value, audio_mb: en(am.value), video_url: vu.value }, "درس منتشر شد.").catch(function () { sb.disabled = false; }); };
       d.appendChild(f); p.appendChild(d);
     }
     if (!S.packs.length) p.appendChild(el("div", "empty", T() ? "هنوز درسی نذاشتی. از «درس جدید» شروع کن." : "هنوز درسی گذاشته نشده."));
