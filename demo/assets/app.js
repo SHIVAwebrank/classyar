@@ -81,7 +81,9 @@
   }
   function counts() {
     var pa = 0; S.qs.forEach(function (q) { q.answers.forEach(function (a) { if (!a.approved) pa++; }); });
-    return { notes: S.notes.filter(function (n) { return !n.approved; }).length, qa: S.qs.filter(function (q) { return !q.approved; }).length + pa, help: S.helps.filter(function (h) { return !h.done; }).length };
+    var wq = S.qs.filter(function (q) { return q.mine && !q.approved; }).length, wa = 0; S.qs.forEach(function (q) { q.answers.forEach(function (a) { if (a.mine && !a.approved) wa++; }); });
+    var wn = S.notes.filter(function (n) { return n.mine && !n.approved; }).length;
+    return { wait: { notes: wn, qa: wq + wa, qs: wq, as: wa, all: wn + wq + wa }, notes: S.notes.filter(function (n) { return !n.approved; }).length, qa: S.qs.filter(function (q) { return !q.approved; }).length + pa, help: S.helps.filter(function (h) { return !h.done; }).length };
   }
   function enter() {
     var ld = document.getElementById("loginDlg"); if (ld && ld.open) ld.close();
@@ -101,9 +103,9 @@
   function renderApp() {
     var c = counts(), items = navItems(), nav = $("#nav"), bot = $("#bottom"); nav.textContent = ""; bot.textContent = "";
     items.forEach(function (x) {
-      var n = 0; if (T()) n = x[0] === "notes" ? c.notes : x[0] === "qa" ? c.qa : x[0] === "help" ? c.help : 0;
+      var n = 0, w = 0; if (T()) n = x[0] === "notes" ? c.notes : x[0] === "qa" ? c.qa : x[0] === "help" ? c.help : 0; else w = x[0] === "notes" ? c.wait.notes : x[0] === "qa" ? c.wait.qa : 0;
       [["ni", nav], ["bi", bot]].forEach(function (p) {
-        var b = el("button", p[0]); b.type = "button"; b.appendChild(svg(IC[x[2]])); b.appendChild(el("span", "", x[1])); if (n) b.appendChild(el("span", "bdg", fa(n)));
+        var b = el("button", p[0]); b.type = "button"; b.appendChild(svg(IC[x[2]])); b.appendChild(el("span", "", x[1])); if (n) b.appendChild(el("span", "bdg", fa(n))); else if (w) { var wb = el("span", "bdg wait", fa(w)); wb.title = "منتظر تأیید معلم"; b.appendChild(wb); }
         if (x[0] === view) b.setAttribute("aria-current", "page"); b.onclick = function () { go(x[0]); }; p[1].appendChild(b);
       });
     });
@@ -242,6 +244,13 @@
     var h = el("section", "card"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "", "به کلاس «" + S.cls.name + "» خوش اومدی.")); p.appendChild(h);
     if (S.cls.notice) { var n = el("div", "note info"); n.appendChild(el("b", "", "اطلاعیه‌ی معلم: ")); n.append(S.cls.notice); p.appendChild(n); }
     closedCard(p);
+    var cw = counts().wait;
+    if (cw.all) {
+      var wc = el("section", "card wait-card"); wc.appendChild(el("h2", "", fa(cw.all) + " مورد منتظر تأیید معلمه"));
+      var parts = []; if (cw.qs) parts.push(fa(cw.qs) + " سوال"); if (cw.as) parts.push(fa(cw.as) + " جواب"); if (cw.notes) parts.push(fa(cw.notes) + " جزوه");
+      wc.appendChild(el("p", "hint", parts.join("، ") + " از طرف تو ثبت شده. بعد از تأیید معلم برای همه دیده می‌شه و تا اون موقع فقط خودت می‌بینی."));
+      var wr = el("div", "acts"); if (cw.qa) wr.appendChild(btn("دیدن سوال‌هام", "", function () { go("qa"); })); if (cw.notes) wr.appendChild(btn("دیدن جزوه‌هام", "ghost", function () { go("notes"); })); wc.appendChild(wr); p.appendChild(wc);
+    }
     installCard(p);
     guide(p, "از کجا شروع کنم؟", [
       { t: "درس و جزوه رو بگیر", s: S.packs.length ? fa(S.packs.length) + " درس گذاشته شده" : "هنوز درسی نیست", b: "درس‌ها", go: function () { go("packs"); } },
