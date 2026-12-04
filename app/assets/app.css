@@ -228,3 +228,5 @@ details.nw>form{padding-bottom:16px}
 .lp-dlg{padding-top:56px}.lp-dlg .seg{margin-top:12px}.lp-x{top:12px}
 
 .fl{display:grid;gap:6px;margin-top:6px}.fl>span{font-weight:700;font-size:.9rem}.upl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.upl small{margin:0}
+
+.bdg.wait{background:#b45309}.wait-card{border-color:#d9a441;background:#fffaf0}.wait-card h2{color:#7c2d12}
