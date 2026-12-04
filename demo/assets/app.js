@@ -110,7 +110,7 @@
       });
     });
     $("#clsName").textContent = S.cls.name; $("#roleChip").textContent = T() ? "پنل معلم" : "پنل دانش‌آموز"; $("#who").textContent = (T() ? "معلم: " : "دانش‌آموز: ") + S.me.name;
-    var m = $("#main"); var keep = window.scrollY; m.textContent = ""; (VIEWS[view] || home)(m); if (keep) window.scrollTo(0, keep);
+    var m = $("#main"); var keep = window.scrollY; m.textContent = ""; (VIEWS[view] || home)(m); m.appendChild(el("p", "hint", "نسخه‌ی برنامه: ۵")); if (keep) window.scrollTo(0, keep);
   }
   function logout() { api("logout", {}).then(function () { S = null; clearInterval(poll); history.replaceState(null, "", location.pathname); landing(); }, function () { landing(); }); }
   function changePw() {
