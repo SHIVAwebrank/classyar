@@ -241,3 +241,6 @@ details.nw>form{padding-bottom:16px}
 .askfor{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:10px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .askfor b{color:var(--ink)}
 .askfor small{display:block}
+
+.verrow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0}
+.updbar{position:fixed;inset-inline:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:50;background:#14352c;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 10px 30px rgba(0,0,0,.3)}
