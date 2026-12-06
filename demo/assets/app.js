@@ -110,7 +110,7 @@
       });
     });
     paintHead(); $("#who").textContent = (T() ? "معلم: " : "دانش‌آموز: ") + S.me.name;
-    var m = $("#main"); var keep = window.scrollY; m.textContent = ""; if (!S.cls) noClass(m); else (VIEWS[view] || home)(m); m.appendChild(el("p", "hint", "نسخه‌ی برنامه: ۶")); if (keep) window.scrollTo(0, keep);
+    var m = $("#main"); var keep = window.scrollY; m.textContent = ""; if (!S.cls) noClass(m); else (VIEWS[view] || home)(m); m.appendChild(verRow()); if (keep) window.scrollTo(0, keep);
   }
   function paintHead() {
     $("#clsName").textContent = S.cls ? S.cls.name : "هنوز کلاسی نداری";
@@ -143,6 +143,26 @@
     body.appendChild(addForm(function () { d.close(); }));
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
+  }
+  var VER = 7;
+  function doUpdate() {
+    toast("دارم نسخه‌ی جدید رو می‌گیرم…");
+    var jobs = [];
+    try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+    try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+    Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + "?u=" + Date.now() + (location.hash || "")); });
+  }
+  function verRow() {
+    var r = el("div", "verrow"); r.appendChild(el("span", "hint", "نسخه‌ی برنامه: " + fa(VER)));
+    r.appendChild(btn("به‌روزرسانی برنامه", "ghost", doUpdate)); return r;
+  }
+  function checkVersion() {
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.v > VER && !$("#updBar")) {
+        var b = el("div", "updbar"); b.id = "updBar"; b.appendChild(el("span", "", "نسخه‌ی جدید برنامه اومده."));
+        b.appendChild(btn("به‌روز کن", "", doUpdate)); document.body.appendChild(b);
+      }
+    }).catch(function () {});
   }
   function logout() { api("logout", {}).then(function () { S = null; clearInterval(poll); history.replaceState(null, "", location.pathname); landing(); }, function () { landing(); }); }
   function changePw() {
@@ -483,7 +503,8 @@
     wireLanding(); paintStudent(); paintTeacher();
     $("#clsBtn").onclick = classDialog; $("#clsClose").onclick = function () { $("#clsDlg").close(); }; $("#outBtn").onclick = logout; $("#outBtn2").onclick = logout; $("#pwBtn").onclick = changePw; $("#pwBtn2").onclick = changePw;
     window.addEventListener("hashchange", function () { if (!S) return; var h = location.hash.slice(1); if (h !== view && navItems().some(function (x) { return x[0] === h; })) go(h); });
-    document.addEventListener("visibilitychange", function () { if (!document.hidden && S) refresh(true); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { checkVersion(); if (S) refresh(true); } });
+    checkVersion(); var lf = el("p", "hint lp-upd"); lf.style.cssText = "text-align:center;padding:14px"; lf.append("نسخه " + fa(VER) + " · "); var lb = el("button", "link", "به‌روزرسانی برنامه"); lb.type = "button"; lb.onclick = doUpdate; lf.appendChild(lb); $("#landing").appendChild(lf);
     api("state").then(function (j) { S = j; view = (location.hash || "").slice(1) || "home"; if (!navItems().some(function (x) { return x[0] === view; })) view = "home"; $("#boot").hidden = true; $("#landing").hidden = true; $("#app").hidden = false; renderApp(); startPoll(); },
       function (e) { if (e.status === 401) landing(); else { $("#boot").textContent = e.message + " صفحه رو دوباره باز کن."; } });
   }

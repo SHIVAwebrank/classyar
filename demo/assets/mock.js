@@ -80,9 +80,9 @@
     }
     return reply({ error: "پیدا نشد." }, 404);
   };
-  window.cyDemoLogin = function (role) { D.role = role; D.name = role === "teacher" ? "خانم رضایی" : "دانش‌آموز نمونه"; if (role === "student" && !D.mem.length) D.mem = [1, 2]; D.cur = role === "teacher" ? 1 : D.mem[0]; save(); location.hash = ""; location.reload(); };
+  window.cyDemoLogin = function (role, keep) { if (!keep) { try { localStorage.removeItem(KEY); } catch (e) {} D = seed(); } D.role = role; D.name = role === "teacher" ? "خانم رضایی" : "دانش‌آموز نمونه"; if (role === "student" && !D.mem.length) D.mem = [1, 2]; D.cur = role === "teacher" ? 1 : D.mem[0]; save(); location.hash = ""; location.reload(); };
   /* تو نمونه، «تغییر رمز» معنی نداره؛ جاش یه دکمه برای جابه‌جایی بین معلم و دانش‌آموز می‌ذاریم. */
-  function swap() { if (!D.role) return; ["pwBtn", "pwBtn2"].forEach(function (id) { var e = document.getElementById(id); if (!e || e.dataset.demo === D.role) return; e.dataset.demo = D.role; e.textContent = "دیدن به‌عنوان " + (D.role === "teacher" ? "دانش‌آموز" : "معلم"); e.onclick = function (ev) { ev.stopImmediatePropagation(); window.cyDemoLogin(D.role === "teacher" ? "student" : "teacher"); }; }); }
+  function swap() { if (!D.role) return; ["pwBtn", "pwBtn2"].forEach(function (id) { var e = document.getElementById(id); if (!e || e.dataset.demo === D.role) return; e.dataset.demo = D.role; e.textContent = "دیدن به‌عنوان " + (D.role === "teacher" ? "دانش‌آموز" : "معلم"); e.onclick = function (ev) { ev.stopImmediatePropagation(); window.cyDemoLogin(D.role === "teacher" ? "student" : "teacher", true); }; }); }
   setInterval(swap, 400);
   window.cyDemoReset = function () { localStorage.removeItem(KEY); location.reload(); };
 })();
