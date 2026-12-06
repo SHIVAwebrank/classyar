@@ -106,14 +106,14 @@
   <dialog id="loginDlg" class="lp-dlg" aria-label="ورود یا ثبت‌نام">
     <button class="lp-x" type="button" aria-label="بستن" onclick="document.getElementById('loginDlg').close()">×</button>
     <div class="logincard" id="loginCard">
-      <div class="note info" id="demoBox">کد کلاس نمونه: <b dir="ltr">DEMO42</b></div>
+      <div class="note info" id="demoBox">کد کلاس‌های نمونه: <b dir="ltr">DEMO42</b> (ریاضی) و <b dir="ltr">DEMO77</b> (ادبیات)</div>
       <div class="seg" role="tablist" aria-label="نقش">
         <button type="button" role="tab" id="tabStudent" aria-selected="true">دانش‌آموز</button>
         <button type="button" role="tab" id="tabTeacher" aria-selected="false">معلم</button>
       </div>
       <form id="fStudent" class="form" novalidate>
         <h2 id="sTitle">ورود دانش‌آموز</h2>
-        <label class="f">کد کلاس<input id="sCode" autocomplete="off" autocapitalize="characters" maxlength="12" dir="ltr" placeholder="DEMO42" value="DEMO42"><small id="sClass" class="hint">کد رو از معلمت بگیر.</small></label>
+        <label class="f"><span id="sCodeLbl">کد کلاس</span><input id="sCode" autocomplete="off" autocapitalize="characters" maxlength="12" dir="ltr" placeholder="DEMO42" value="DEMO42"><small id="sClass" class="hint">کد رو از معلمت بگیر.</small></label>
         <label class="f">اسم (لازم نیست اسم واقعی باشه)<input id="sNick" autocomplete="username" maxlength="20"></label>
         <label class="f">رمز<input id="sPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"><small id="sPassHint" class="hint" hidden>حداقل ۶ حرف. جایی یادداشتش کن؛ اگه یادت رفت معلم می‌تونه رمزت رو عوض کنه.</small></label>
         <p class="msg" id="sMsg" role="alert"></p>
@@ -125,7 +125,8 @@
         <label class="f">نام کاربری<input id="tUser" autocomplete="username" maxlength="30" dir="ltr"></label>
         <label class="f">رمز<input id="tPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"></label>
         <div id="tNew" hidden>
-          <label class="f">اسم کلاس<input id="tClass" maxlength="60" placeholder="مثلاً ریاضی دوازدهم"></label>
+          <label class="f">اسمی که بچه‌ها می‌بینن<input id="tDisplay" maxlength="40" placeholder="مثلاً خانم رضایی"></label>
+          <label class="f">اسم اولین کلاس (درس)<input id="tClass" maxlength="60" placeholder="مثلاً ریاضی دوازدهم"></label>
           <label class="f">کلید دعوت<input id="tInvite" maxlength="100" dir="ltr" autocomplete="off"><small class="hint">این کلید رو سازنده‌ی سایت بهت می‌ده.</small></label>
         </div>
         <p class="msg" id="tMsg" role="alert"></p>
@@ -144,13 +145,14 @@
     <div class="sidefoot"><div class="who" id="who"></div><button class="link" id="pwBtn" type="button">تغییر رمز</button><button class="link" id="outBtn" type="button">خروج</button></div>
   </aside>
   <div class="mainarea">
-    <header class="apptop"><div><b id="clsName"></b><small id="roleChip"></small></div><div class="acts"><button class="btn sm ghost" id="pwBtn2" type="button">تغییر رمز</button><button class="btn sm ghost" id="outBtn2" type="button">خروج</button></div></header>
+    <header class="apptop"><button type="button" class="clsbtn" id="clsBtn" aria-label="کلاس‌های من"><span><b id="clsName"></b><small id="roleChip"></small></span><i aria-hidden="true">▾</i><em class="bdg" id="clsBdg" hidden></em></button><div class="acts"><button class="btn sm ghost" id="pwBtn2" type="button">تغییر رمز</button><button class="btn sm ghost" id="outBtn2" type="button">خروج</button></div></header>
     <main id="main" class="main" aria-live="polite"></main>
   </div>
   <nav class="bottom" id="bottom" aria-label="بخش‌ها"></nav>
 </div>
 
 <dialog id="dlg" class="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div><div class="acts"><button class="btn sm" value="ok" id="dlgOk">باشه</button><button class="btn sm ghost" value="cancel">بی‌خیال</button></div></form></dialog>
+<dialog id="clsDlg" class="dlg"><div id="clsBody"></div><div class="acts"><button class="btn sm ghost" type="button" id="clsClose">بستن</button></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="assets/mock.js"></script><script src="assets/app.js"></script>
 <script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="127.0.0.1"||location.hostname==="localhost"))addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
