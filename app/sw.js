@@ -1,5 +1,5 @@
 /* کش پوسته‌ی برنامه تا با اینترنت ضعیف هم سریع باز بشه. داده‌ها (API) هیچ‌وقت کش نمی‌شن. */
-var V = "cy-shell-v7", FILES = ["./", "index.html", "assets/app.css", "assets/app.js", "assets/fonts.css", "assets/favicon.svg", "assets/fonts/Vazirmatn-Regular.ttf", "assets/fonts/Vazirmatn-Medium.ttf", "assets/fonts/Vazirmatn-Bold.ttf", "assets/fonts/Vazirmatn-ExtraBold.ttf"];
+var V = "cy-shell-v8", FILES = ["./", "index.html", "assets/app.css", "assets/app.js", "assets/fonts.css", "assets/favicon.svg", "assets/fonts/Vazirmatn-Regular.ttf", "assets/fonts/Vazirmatn-Medium.ttf", "assets/fonts/Vazirmatn-Bold.ttf", "assets/fonts/Vazirmatn-ExtraBold.ttf"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== V; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener("fetch", function (e) {

@@ -32,6 +32,34 @@ function migrate(PDO $d): void {
   if ($has && (bool)$d->query("SELECT 1 FROM pragma_table_info('users') WHERE name='class_id'")->fetch()) { migrate_v1($d); return; }
   create_schema($d);
   if (!$d->query("SELECT 1 FROM pragma_table_info('classes') WHERE name='teacher_id'")->fetch()) $d->exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
+  migrate_v3($d);
+}
+
+function users_ddl(string $name): string {
+  return "CREATE TABLE $name(
+    id INTEGER PRIMARY KEY, role TEXT NOT NULL, login TEXT NOT NULL, display TEXT NOT NULL DEFAULT '',
+    pass_hash TEXT NOT NULL, created INTEGER NOT NULL, last_class INTEGER,
+    email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active', UNIQUE(role, login))";
+}
+
+/** نقش مدیر + ایمیل/موبایل/وضعیت: جدول users رو (اگه قدیمیه) بازسازی می‌کنه. */
+function migrate_v3(PDO $d): void {
+  $sql = (string)$d->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'")->fetchColumn();
+  $hasEmail = (bool)$d->query("SELECT 1 FROM pragma_table_info('users') WHERE name='email'")->fetch();
+  if (stripos($sql, 'CHECK(role') === false && $hasEmail) return;
+  $have = array_column($d->query("SELECT name FROM pragma_table_info('users')")->fetchAll(), 'name');
+  $cols = array_values(array_intersect(['id','role','login','display','pass_hash','created','last_class','email','phone','status'], $have));
+  $list = implode(',', $cols);
+  $d->exec('PRAGMA foreign_keys=OFF');
+  $d->beginTransaction();
+  try {
+    $d->exec(users_ddl('users_new'));
+    $d->exec("INSERT INTO users_new($list) SELECT $list FROM users");
+    $d->exec('DROP TABLE users');
+    $d->exec('ALTER TABLE users_new RENAME TO users');
+    $d->commit();
+  } catch (Throwable $e) { $d->rollBack(); throw $e; }
+  $d->exec('PRAGMA foreign_keys=ON');
 }
 
 /** از مدل قدیمی (هر کاربر = یک کلاس) به مدل جدید (یک حساب، چند کلاس). */
@@ -62,9 +90,9 @@ function migrate_v1(PDO $d): void {
 function create_schema(PDO $d): void {
   $d->exec("
   CREATE TABLE IF NOT EXISTS users(
-    id INTEGER PRIMARY KEY, role TEXT NOT NULL CHECK(role IN('teacher','student')),
-    login TEXT NOT NULL, display TEXT NOT NULL DEFAULT '', pass_hash TEXT NOT NULL, created INTEGER NOT NULL,
-    last_class INTEGER, UNIQUE(role, login));
+    id INTEGER PRIMARY KEY, role TEXT NOT NULL, login TEXT NOT NULL, display TEXT NOT NULL DEFAULT '',
+    pass_hash TEXT NOT NULL, created INTEGER NOT NULL, last_class INTEGER,
+    email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active', UNIQUE(role, login));
   CREATE TABLE IF NOT EXISTS classes(
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
     notice TEXT NOT NULL DEFAULT '', notice_ts INTEGER NOT NULL DEFAULT 0,
@@ -74,6 +102,9 @@ function create_schema(PDO $d): void {
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
     joined INTEGER NOT NULL, PRIMARY KEY(user_id, class_id));
+  CREATE TABLE IF NOT EXISTS join_requests(
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, ts INTEGER NOT NULL, UNIQUE(user_id, class_id));
   CREATE TABLE IF NOT EXISTS sessions(
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     class_id INTEGER, expires INTEGER NOT NULL);
@@ -236,7 +267,7 @@ function check_pass(string $p): void {
   if (mb_strlen($p) > 100) fail('رمز خیلی بلند است.');
 }
 
-function create_teacher(string $login, string $pass, string $className, string $display = ''): array {
+function create_teacher(string $login, string $pass, string $className, string $display = '', string $email = ''): array {
   check_pass($pass);
   if (!preg_match('/^[A-Za-z0-9_.-]{3,30}$/', $login)) fail('نام کاربری فقط حرف انگلیسی، عدد و _ . - (۳ تا ۳۰ کاراکتر).');
   $d = db();
@@ -244,12 +275,67 @@ function create_teacher(string $login, string $pass, string $className, string $
   if ($s->fetch()) fail('این نام کاربری قبلاً گرفته شده.', 409);
   $display = trim($display) !== '' ? mb_substr(trim($display), 0, 40) : strtolower($login);
   $d->beginTransaction();
-  $d->prepare("INSERT INTO users(role, login, display, pass_hash, created) VALUES('teacher',?,?,?,?)")
-    ->execute([strtolower($login), $display, password_hash($pass, PASSWORD_DEFAULT), time()]);
+  $d->prepare("INSERT INTO users(role, login, display, pass_hash, created, email) VALUES('teacher',?,?,?,?,?)")
+    ->execute([strtolower($login), $display, password_hash($pass, PASSWORD_DEFAULT), time(), clean_email($email)]);
   $uid = (int)$d->lastInsertId();
-  $r = create_class($uid, $className);
+  $r = ['class_id' => 0, 'code' => ''];
+  if (trim($className) !== '') $r = create_class($uid, $className);
   $d->commit();
   return ['user_id' => $uid, 'class_id' => $r['class_id'], 'code' => $r['code']];
+}
+
+function create_admin(string $login, string $pass, string $display = ''): int {
+  check_pass($pass);
+  if (!preg_match('/^[A-Za-z0-9_.-]{3,30}$/', $login)) fail('نام کاربری فقط حرف انگلیسی، عدد و _ . - (۳ تا ۳۰ کاراکتر).');
+  $d = db();
+  $d->prepare("INSERT INTO users(role, login, display, pass_hash, created) VALUES('admin',?,?,?,?)")
+    ->execute([strtolower($login), trim($display) !== '' ? mb_substr(trim($display), 0, 40) : 'مدیر', password_hash($pass, PASSWORD_DEFAULT), time()]);
+  return (int)$d->lastInsertId();
+}
+
+function clean_email(string $e): string {
+  $e = trim($e); if ($e === '') return '';
+  if (strlen($e) > 120 || !filter_var($e, FILTER_VALIDATE_EMAIL)) fail('ایمیل درست نیست.');
+  return strtolower($e);
+}
+function clean_phone(string $p): string {
+  $p = strtr(trim($p), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9']);
+  $p = preg_replace('/[\s\-()]/', '', $p); if ($p === '') return '';
+  if (!preg_match('/^\+?\d{10,14}$/', $p)) fail('شماره‌ی موبایل درست نیست.');
+  return $p;
+}
+
+/* ---------- اعلان‌ها (فعلاً ایمیل؛ پیامک با sms_send وصل می‌شه) ---------- */
+function base_url(): string {
+  $b = (string)(cfg()['base_url'] ?? '');
+  if ($b !== '') return rtrim($b, '/') . '/';
+  $dir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/api/index.php'))), '/');
+  return (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $dir . '/';
+}
+function send_mail(string $to, string $subject, string $text): void {
+  $from = (string)(cfg()['mail_from'] ?? ('noreply@' . preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'localhost')));
+  $h = "From: =?UTF-8?B?" . base64_encode('کلاس‌یار') . "?= <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n";
+  @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', chunk_split(base64_encode($text)), $h);
+}
+/** هوک پیامک: وقتی سرویس پیامک گرفتی، اینجا صداش کن و true برگردون. */
+function sms_send(string $phone, string $text): bool { return false; }
+
+function outbox(string $line): void {
+  $f = dirname((string)cfg()['db_path']) . '/outbox.log';
+  if (is_file($f) && filesize($f) > 200000) @file_put_contents($f, '');
+  @file_put_contents($f, date('c') . ' ' . $line . "\n", FILE_APPEND);
+}
+function notify_user(int $uid, string $subject, string $text): void {
+  if (!(cfg()['notify'] ?? true)) return;
+  $s = db()->prepare('SELECT email, phone FROM users WHERE id = ?'); $s->execute([$uid]); $u = $s->fetch();
+  if (!$u) return;
+  $text .= "\n\n" . base_url();
+  if ($u['email'] !== '') { outbox("email uid=$uid subj=$subject"); send_mail($u['email'], $subject, $text); }
+  elseif ($u['phone'] !== '' && sms_send($u['phone'], $subject . "\n" . $text)) outbox("sms uid=$uid subj=$subject");
+}
+function notify_class(int $cid, string $subject, string $text, int $except = 0): void {
+  $s = db()->prepare('SELECT user_id FROM memberships WHERE class_id = ? LIMIT 400'); $s->execute([$cid]);
+  foreach ($s->fetchAll() as $r) if ((int)$r['user_id'] !== $except) notify_user((int)$r['user_id'], $subject, $text);
 }
 
 function create_class(int $teacherId, string $name): array {
