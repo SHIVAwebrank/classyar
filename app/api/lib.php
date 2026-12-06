@@ -28,19 +28,55 @@ function db(): PDO {
 }
 
 function migrate(PDO $d): void {
+  $has = (bool)$d->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'")->fetch();
+  if ($has && (bool)$d->query("SELECT 1 FROM pragma_table_info('users') WHERE name='class_id'")->fetch()) { migrate_v1($d); return; }
+  create_schema($d);
+  if (!$d->query("SELECT 1 FROM pragma_table_info('classes') WHERE name='teacher_id'")->fetch()) $d->exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
+}
+
+/** از مدل قدیمی (هر کاربر = یک کلاس) به مدل جدید (یک حساب، چند کلاس). */
+function migrate_v1(PDO $d): void {
+  $d->exec('PRAGMA foreign_keys=OFF');
+  $d->beginTransaction();
+  try {
+    $d->exec('ALTER TABLE users RENAME TO users_v1');
+    $d->exec('DROP TABLE IF EXISTS sessions');
+    if (!$d->query("SELECT 1 FROM pragma_table_info('classes') WHERE name='teacher_id'")->fetch()) $d->exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
+    create_schema($d);
+    $d->exec("INSERT INTO users(id, role, login, display, pass_hash, created) SELECT id, 'teacher', login, login, pass_hash, created FROM users_v1 WHERE role = 'teacher'");
+    $d->exec("UPDATE classes SET teacher_id = (SELECT id FROM users_v1 WHERE role = 'teacher' AND class_id = classes.id LIMIT 1)");
+    $seen = [];
+    $ins = $d->prepare("INSERT INTO users(id, role, login, display, pass_hash, created, last_class) VALUES(?, 'student', ?, ?, ?, ?, ?)");
+    $mem = $d->prepare('INSERT OR IGNORE INTO memberships(user_id, class_id, joined) VALUES(?,?,?)');
+    foreach ($d->query("SELECT * FROM users_v1 WHERE role = 'student' ORDER BY id")->fetchAll() as $u) {
+      $l = $u['login']; if (isset($seen[$l])) $l = $l . '_' . $u['id']; $seen[$l] = 1;
+      $ins->execute([$u['id'], $l, $l, $u['pass_hash'], $u['created'], $u['class_id']]);
+      $mem->execute([$u['id'], $u['class_id'], $u['created']]);
+    }
+    $d->exec('DROP TABLE users_v1');
+    $d->commit();
+  } catch (Throwable $e) { $d->rollBack(); throw $e; }
+  $d->exec('PRAGMA foreign_keys=ON');
+}
+
+function create_schema(PDO $d): void {
   $d->exec("
+  CREATE TABLE IF NOT EXISTS users(
+    id INTEGER PRIMARY KEY, role TEXT NOT NULL CHECK(role IN('teacher','student')),
+    login TEXT NOT NULL, display TEXT NOT NULL DEFAULT '', pass_hash TEXT NOT NULL, created INTEGER NOT NULL,
+    last_class INTEGER, UNIQUE(role, login));
   CREATE TABLE IF NOT EXISTS classes(
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE,
     notice TEXT NOT NULL DEFAULT '', notice_ts INTEGER NOT NULL DEFAULT 0,
-    closed TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS users(
-    id INTEGER PRIMARY KEY, role TEXT NOT NULL CHECK(role IN('teacher','student')),
+    closed TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL,
+    teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL);
+  CREATE TABLE IF NOT EXISTS memberships(
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-    login TEXT NOT NULL, pass_hash TEXT NOT NULL, created INTEGER NOT NULL,
-    UNIQUE(role, class_id, login));
+    joined INTEGER NOT NULL, PRIMARY KEY(user_id, class_id));
   CREATE TABLE IF NOT EXISTS sessions(
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires INTEGER NOT NULL);
+    class_id INTEGER, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts(k TEXT NOT NULL, ts INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS att_k ON attempts(k, ts);
   CREATE TABLE IF NOT EXISTS packs(
@@ -135,19 +171,44 @@ function is_https(): bool {
   return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 }
 
-function start_session(int $uid): void {
+/** کلاس‌هایی که این کاربر می‌تونه توشون کار کنه (معلم: کلاس‌های خودش، دانش‌آموز: عضویت‌ها). */
+function user_class_ids(array $u): array {
+  $d = db();
+  if ($u['role'] === 'teacher') { $s = $d->prepare('SELECT id FROM classes WHERE teacher_id = ? ORDER BY id'); $s->execute([$u['id']]); }
+  else { $s = $d->prepare('SELECT class_id AS id FROM memberships WHERE user_id = ? ORDER BY joined, class_id'); $s->execute([$u['id']]); }
+  return array_map('intval', array_column($s->fetchAll(), 'id'));
+}
+function resolve_class(array $u, ?int $want): ?int {
+  $ids = user_class_ids($u);
+  if ($want !== null && in_array($want, $ids, true)) return $want;
+  $last = isset($u['last_class']) ? (int)$u['last_class'] : 0;
+  if ($last && in_array($last, $ids, true)) return $last;
+  return $ids[0] ?? null;
+}
+
+function start_session(int $uid, ?int $cid = null): void {
+  $d = db(); $s = $d->prepare('SELECT * FROM users WHERE id = ?'); $s->execute([$uid]); $u = $s->fetch();
+  $cid = resolve_class($u, $cid);
+  if ($cid) $d->prepare('UPDATE users SET last_class = ? WHERE id = ?')->execute([$cid, $uid]);
   $tok = bin2hex(random_bytes(32)); $days = (int)(cfg()['session_days'] ?? 30); $exp = time() + $days * 86400;
-  db()->prepare('INSERT INTO sessions(token_hash, user_id, expires) VALUES(?,?,?)')->execute([hash('sha256', $tok), $uid, $exp]);
+  $d->prepare('INSERT INTO sessions(token_hash, user_id, class_id, expires) VALUES(?,?,?,?)')->execute([hash('sha256', $tok), $uid, $cid, $exp]);
   setcookie('cy_s', $tok, ['expires' => $exp, 'path' => '/', 'httponly' => true, 'secure' => is_https(), 'samesite' => 'Strict']);
 }
 
 function current_user(): ?array {
   $t = $_COOKIE['cy_s'] ?? '';
   if (!is_string($t) || !preg_match('/^[a-f0-9]{64}$/', $t)) return null;
-  $s = db()->prepare('SELECT u.*, c.name AS class_name FROM sessions s JOIN users u ON u.id = s.user_id JOIN classes c ON c.id = u.class_id WHERE s.token_hash = ? AND s.expires > ?');
-  $s->execute([hash('sha256', $t), time()]);
+  $h = hash('sha256', $t); $d = db();
+  $s = $d->prepare('SELECT u.*, s.class_id AS sess_class FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?');
+  $s->execute([$h, time()]);
   $u = $s->fetch();
-  return $u ?: null;
+  if (!$u) return null;
+  $want = $u['sess_class'] !== null ? (int)$u['sess_class'] : null;
+  $cid = resolve_class($u, $want);
+  if ($cid !== $want) $d->prepare('UPDATE sessions SET class_id = ? WHERE token_hash = ?')->execute([$cid, $h]);
+  $u['class_id'] = $cid; $u['class_name'] = '';
+  if ($cid) { $n = $d->prepare('SELECT name FROM classes WHERE id = ?'); $n->execute([$cid]); $u['class_name'] = (string)$n->fetchColumn(); }
+  return $u;
 }
 
 function require_user(): array {
@@ -175,19 +236,24 @@ function check_pass(string $p): void {
   if (mb_strlen($p) > 100) fail('رمز خیلی بلند است.');
 }
 
-function create_teacher(string $login, string $pass, string $className): array {
+function create_teacher(string $login, string $pass, string $className, string $display = ''): array {
   check_pass($pass);
   if (!preg_match('/^[A-Za-z0-9_.-]{3,30}$/', $login)) fail('نام کاربری فقط حرف انگلیسی، عدد و _ . - (۳ تا ۳۰ کاراکتر).');
   $d = db();
   $s = $d->prepare("SELECT 1 FROM users WHERE role='teacher' AND login = ?"); $s->execute([strtolower($login)]);
   if ($s->fetch()) fail('این نام کاربری قبلاً گرفته شده.', 409);
+  $display = trim($display) !== '' ? mb_substr(trim($display), 0, 40) : strtolower($login);
   $d->beginTransaction();
-  $code = new_code();
-  $d->prepare('INSERT INTO classes(name, code, created) VALUES(?,?,?)')->execute([$className, $code, time()]);
-  $cid = (int)$d->lastInsertId();
-  $d->prepare("INSERT INTO users(role, class_id, login, pass_hash, created) VALUES('teacher',?,?,?,?)")
-    ->execute([$cid, strtolower($login), password_hash($pass, PASSWORD_DEFAULT), time()]);
+  $d->prepare("INSERT INTO users(role, login, display, pass_hash, created) VALUES('teacher',?,?,?,?)")
+    ->execute([strtolower($login), $display, password_hash($pass, PASSWORD_DEFAULT), time()]);
   $uid = (int)$d->lastInsertId();
+  $r = create_class($uid, $className);
   $d->commit();
-  return ['user_id' => $uid, 'class_id' => $cid, 'code' => $code];
+  return ['user_id' => $uid, 'class_id' => $r['class_id'], 'code' => $r['code']];
+}
+
+function create_class(int $teacherId, string $name): array {
+  $d = db(); $code = new_code();
+  $d->prepare('INSERT INTO classes(name, code, created, teacher_id) VALUES(?,?,?,?)')->execute([$name, $code, time(), $teacherId]);
+  return ['class_id' => (int)$d->lastInsertId(), 'code' => $code];
 }

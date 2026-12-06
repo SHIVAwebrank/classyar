@@ -18,6 +18,10 @@ try {
     case 'logout':           post_only(); do_logout(); break;
     case 'change_password':  post_only(); do_change_password(require_user()); break;
     case 'act':              post_only(); do_act(require_user()); break;
+    case 'join_class':       post_only(); do_join_class(require_user()); break;
+    case 'leave_class':      post_only(); do_leave_class(require_user()); break;
+    case 'switch_class':     post_only(); do_switch_class(require_user()); break;
+    case 'create_class':     post_only(); do_create_class(require_user()); break;
     case 'class_info':       if ($method !== 'GET') fail('روش نامعتبر.', 405); do_class_info(); break;
     default: fail('پیدا نشد.', 404);
   }
@@ -33,36 +37,84 @@ function find_class(string $code): ?array {
   $c = $s->fetch(); return $c ?: null;
 }
 
+function teacher_name(array $c): string {
+  if (empty($c['teacher_id'])) return '';
+  $s = db()->prepare('SELECT display FROM users WHERE id = ?'); $s->execute([$c['teacher_id']]); return (string)$s->fetchColumn();
+}
+
 function do_class_info(): void {
   $c = find_class((string)($_GET['code'] ?? ''));
   if (!$c) fail('این کد کلاس پیدا نشد.', 404);
-  out(['name' => $c['name']]);
+  out(['name' => $c['name'], 'teacher' => teacher_name($c)]);
 }
 
+function add_member(int $uid, int $cid): void {
+  db()->prepare('INSERT OR IGNORE INTO memberships(user_id, class_id, joined) VALUES(?,?,?)')->execute([$uid, $cid, time()]);
+}
+
+/** نام کاربری دانش‌آموز تو کل برنامه یکتاست؛ چون یک حساب می‌تونه تو چند کلاس باشه. */
 function do_register_student(): void {
   $b = body(); $ip = client_ip();
-  throttle("reg|$ip", 10, 3600);
-  $c = find_class(str($b['code'] ?? '', 12));
-  note_attempt("reg|$ip");
-  if (!$c) fail('این کد کلاس پیدا نشد. از معلمت بپرس.', 404);
+  throttle("reg|$ip", 10, 3600); note_attempt("reg|$ip");
+  $code = str($b['code'] ?? '', 12); $c = null;
+  if ($code !== '') { $c = find_class($code); if (!$c) fail('این کد کلاس پیدا نشد. از معلمت بپرس.', 404); }
   $nick = str($b['nick'] ?? '', 20, 2); $pass = (string)($b['pass'] ?? ''); check_pass($pass);
-  $d = db();
-  $s = $d->prepare("SELECT 1 FROM users WHERE role='student' AND class_id = ? AND login = ?"); $s->execute([$c['id'], mb_strtolower($nick)]);
-  if ($s->fetch()) fail('این اسم تو این کلاس قبلاً گرفته شده. یه اسم دیگه امتحان کن.', 409);
-  $d->prepare("INSERT INTO users(role, class_id, login, pass_hash, created) VALUES('student',?,?,?,?)")
-    ->execute([$c['id'], mb_strtolower($nick), password_hash($pass, PASSWORD_DEFAULT), time()]);
-  start_session((int)$d->lastInsertId());
+  $d = db(); $login = mb_strtolower($nick);
+  $s = $d->prepare("SELECT 1 FROM users WHERE role='student' AND login = ?"); $s->execute([$login]);
+  if ($s->fetch()) fail('این اسم قبلاً گرفته شده. یه اسم دیگه بزن (مثلاً یه عدد آخرش بذار).', 409);
+  $d->prepare("INSERT INTO users(role, login, display, pass_hash, created) VALUES('student',?,?,?,?)")
+    ->execute([$login, $nick, password_hash($pass, PASSWORD_DEFAULT), time()]);
+  $uid = (int)$d->lastInsertId();
+  if ($c) add_member($uid, (int)$c['id']);
+  start_session($uid, $c ? (int)$c['id'] : null);
   out(['ok' => true]);
 }
 
 function do_login_student(): void {
   $b = body(); $ip = client_ip();
-  $c = find_class(str($b['code'] ?? '', 12)); $nick = mb_strtolower(str($b['nick'] ?? '', 20)); $pass = (string)($b['pass'] ?? '');
-  $key = "ls|$ip|" . ($c['id'] ?? 0) . "|$nick"; throttle($key);
-  $u = null;
-  if ($c) { $s = db()->prepare("SELECT * FROM users WHERE role='student' AND class_id = ? AND login = ?"); $s->execute([$c['id'], $nick]); $u = $s->fetch() ?: null; }
-  if (!$u || !password_verify($pass, $u['pass_hash'])) { note_attempt($key); fail('کد کلاس، اسم یا رمز درست نیست.', 401); }
-  clear_attempts($key); start_session((int)$u['id']); out(['ok' => true]);
+  $nick = mb_strtolower(str($b['nick'] ?? '', 20)); $pass = (string)($b['pass'] ?? '');
+  $key = "ls|$ip|$nick"; throttle($key);
+  $s = db()->prepare("SELECT * FROM users WHERE role='student' AND login = ?"); $s->execute([$nick]); $u = $s->fetch();
+  if (!$u || !password_verify($pass, $u['pass_hash'])) { note_attempt($key); fail('اسم یا رمز درست نیست.', 401); }
+  $code = str($b['code'] ?? '', 12); $cid = null;
+  if ($code !== '') { $c = find_class($code); if (!$c) fail('این کد کلاس پیدا نشد.', 404); $cid = (int)$c['id']; add_member((int)$u['id'], $cid); }
+  clear_attempts($key); start_session((int)$u['id'], $cid); out(['ok' => true]);
+}
+
+function change_active(int $cid): void {
+  $t = (string)($_COOKIE['cy_s'] ?? '');
+  db()->prepare('UPDATE sessions SET class_id = ? WHERE token_hash = ?')->execute([$cid, hash('sha256', $t)]);
+  db()->prepare('UPDATE users SET last_class = ? WHERE id = (SELECT user_id FROM sessions WHERE token_hash = ?)')->execute([$cid, hash('sha256', $t)]);
+}
+
+function do_join_class(array $u): void {
+  if ($u['role'] !== 'student') fail('فقط دانش‌آموز می‌تونه با کد وارد کلاس بشه.', 403);
+  $b = body(); throttle('jc|' . $u['id'], 15, 3600); note_attempt('jc|' . $u['id']);
+  $c = find_class(str($b['code'] ?? '', 12));
+  if (!$c) fail('این کد کلاس پیدا نشد. از معلمت بپرس.', 404);
+  add_member((int)$u['id'], (int)$c['id']); change_active((int)$c['id']);
+  out(['ok' => true, 'class_id' => (int)$c['id']]);
+}
+
+function do_leave_class(array $u): void {
+  if ($u['role'] !== 'student') fail('معلم نمی‌تونه از کلاس خودش بیرون بره.', 403);
+  $b = body(); $cid = (int)($b['class_id'] ?? 0);
+  db()->prepare('DELETE FROM memberships WHERE user_id = ? AND class_id = ?')->execute([$u['id'], $cid]);
+  out(['ok' => true]);
+}
+
+function do_switch_class(array $u): void {
+  $b = body(); $cid = (int)($b['class_id'] ?? 0);
+  if (!in_array($cid, user_class_ids($u), true)) fail('تو این کلاس نیستی.', 403);
+  change_active($cid); out(['ok' => true]);
+}
+
+function do_create_class(array $u): void {
+  need_teacher($u); $b = body();
+  $n = db()->prepare('SELECT COUNT(*) FROM classes WHERE teacher_id = ?'); $n->execute([$u['id']]);
+  if ((int)$n->fetchColumn() >= 20) fail('حداکثر ۲۰ کلاس می‌تونی داشته باشی.');
+  $r = create_class((int)$u['id'], str($b['name'] ?? '', 60, 3));
+  change_active($r['class_id']); out(['ok' => true, 'class_id' => $r['class_id'], 'code' => $r['code']]);
 }
 
 function do_login_teacher(): void {
@@ -77,8 +129,8 @@ function do_register_teacher(): void {
   $b = body(); $ip = client_ip(); throttle("rt|$ip", 5, 3600); note_attempt("rt|$ip");
   $inv = (string)(cfg()['teacher_invite'] ?? '');
   if ($inv === '' || $inv === 'CHANGE-ME-LONG-RANDOM' || !hash_equals($inv, (string)($b['invite'] ?? ''))) fail('کلید دعوت درست نیست.', 403);
-  $r = create_teacher((string)($b['user'] ?? ''), (string)($b['pass'] ?? ''), str($b['class_name'] ?? '', 60, 3));
-  start_session($r['user_id']); out(['ok' => true]);
+  $r = create_teacher((string)($b['user'] ?? ''), (string)($b['pass'] ?? ''), str($b['class_name'] ?? '', 60, 3), (string)($b['display'] ?? ''));
+  start_session($r['user_id'], $r['class_id']); out(['ok' => true]);
 }
 
 function do_logout(): void {
@@ -98,7 +150,21 @@ function do_change_password(array $u): void {
 
 /* ---------- وضعیت (state) ---------- */
 function state(array $u): array {
-  $d = db(); $cid = (int)$u['class_id']; $T = $u['role'] === 'teacher'; $uid = (int)$u['id'];
+  $d = db(); $T = $u['role'] === 'teacher'; $uid = (int)$u['id'];
+  $list = [];
+  foreach (user_class_ids($u) as $id) {
+    $r = $d->query('SELECT * FROM classes WHERE id = ' . (int)$id)->fetch();
+    $e = ['id' => (int)$id, 'name' => $r['name'], 'teacher' => teacher_name($r), 'active' => (int)$id === (int)$u['class_id']];
+    if ($T) {
+      $e['code'] = $r['code'];
+      $w = $d->query('SELECT (SELECT COUNT(*) FROM questions WHERE class_id=' . (int)$id . ' AND approved=0) + (SELECT COUNT(*) FROM notes WHERE class_id=' . (int)$id . ' AND approved=0) + (SELECT COUNT(*) FROM answers a JOIN questions q ON q.id=a.question_id WHERE q.class_id=' . (int)$id . ' AND a.approved=0)')->fetchColumn();
+      $e['wait'] = (int)$w;
+    }
+    $list[] = $e;
+  }
+  $me = ['role' => $u['role'], 'name' => $u['display'] !== '' ? $u['display'] : $u['login']];
+  if (!$u['class_id']) return ['me' => $me, 'classes' => $list, 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => []];
+  $cid = (int)$u['class_id'];
   $c = $d->query("SELECT * FROM classes WHERE id = $cid")->fetch();
   $closed = $c['closed'] !== '' ? json_decode($c['closed'], true) : null;
 
@@ -145,13 +211,13 @@ function state(array $u): array {
   $s = $d->prepare($sql); $s->execute([$cid]);
   foreach ($s->fetchAll() as $h) $helps[] = ['id' => (int)$h['id'], 'ts' => (int)$h['ts'], 'need' => $h['need'], 'note' => $h['note'], 'contact' => $T ? $h['contact'] : '', 'reply' => $h['reply'], 'done' => (int)$h['done']];
 
-  $out = ['me' => ['role' => $u['role'], 'name' => $T ? $u['login'] : $u['login']],
-          'cls' => ['name' => $c['name'], 'notice' => $c['notice'], 'notice_ts' => (int)$c['notice_ts'], 'closed' => $closed],
+  $out = ['me' => $me, 'classes' => $list,
+          'cls' => ['id' => $cid, 'teacher' => teacher_name($c), 'name' => $c['name'], 'notice' => $c['notice'], 'notice_ts' => (int)$c['notice_ts'], 'closed' => $closed],
           'packs' => $packs, 'notes' => $notes, 'qs' => $qs, 'helps' => $helps];
   if ($T) {
     $out['cls']['code'] = $c['code'];
-    $st = $d->prepare("SELECT id, login, created FROM users WHERE role='student' AND class_id = ? ORDER BY created DESC"); $st->execute([$cid]);
-    $out['students'] = array_map(fn($x) => ['id' => (int)$x['id'], 'nick' => $x['login'], 'created' => (int)$x['created']], $st->fetchAll());
+    $st = $d->prepare("SELECT u.id, u.display, u.login, m.joined FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.class_id = ? ORDER BY m.joined DESC"); $st->execute([$cid]);
+    $out['students'] = array_map(fn($x) => ['id' => (int)$x['id'], 'nick' => $x['display'] !== '' ? $x['display'] : $x['login'], 'created' => (int)$x['joined']], $st->fetchAll());
   }
   return $out;
 }
@@ -172,6 +238,7 @@ function need_teacher(array $u): void { if ($u['role'] !== 'teacher') fail('ای
 
 function do_act(array $u): void {
   $b = body(); $t = (string)($b['type'] ?? ''); $d = db(); $cid = (int)$u['class_id']; $uid = (int)$u['id']; $T = $u['role'] === 'teacher'; $now = time();
+  if (!$cid) fail('اول باید وارد یه کلاس بشی.', 409);
   $throttleKey = "act|$uid"; throttle($throttleKey, 60, 60); note_attempt($throttleKey);
 
   switch ($t) {
@@ -253,16 +320,18 @@ function do_act(array $u): void {
     case 'help.reply': need_teacher($u); $h = owns('helps', (int)($b['id'] ?? 0), $cid); $d->prepare('UPDATE helps SET reply = ?, done = 1 WHERE id = ?')->execute([str($b['reply'] ?? '', 400, 1), $h['id']]); break;
     case 'help.toggle': need_teacher($u); $h = owns('helps', (int)($b['id'] ?? 0), $cid); $d->prepare('UPDATE helps SET done = ? WHERE id = ?')->execute([$h['done'] ? 0 : 1, $h['id']]); break;
     case 'student.reset': {
-      need_teacher($u); $pw = (string)($b['pass'] ?? ''); check_pass($pw);
-      $s = $d->prepare("SELECT id FROM users WHERE id = ? AND class_id = ? AND role = 'student'"); $s->execute([(int)($b['id'] ?? 0), $cid]); $x = $s->fetch(); if (!$x) fail('پیدا نشد.', 404);
+      need_teacher($u); $pw = (string)($b['pass'] ?? ''); check_pass($pw); $sid = (int)($b['id'] ?? 0);
+      $s = $d->prepare("SELECT u.id FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.class_id = ? AND u.role = 'student'"); $s->execute([$sid, $cid]); $x = $s->fetch(); if (!$x) fail('پیدا نشد.', 404);
+      $n = $d->prepare('SELECT COUNT(*) FROM memberships WHERE user_id = ? AND class_id <> ?'); $n->execute([$sid, $cid]);
+      if ((int)$n->fetchColumn() > 0) fail('این دانش‌آموز تو کلاس‌های دیگه‌ هم هست، برای همین رمزش رو فقط خودش می‌تونه عوض کنه. اگه فراموش کرده، بگو با یه اسم جدید ثبت‌نام کنه و با کد کلاس بیاد.', 409);
       $d->prepare('UPDATE users SET pass_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $x['id']]);
       $d->prepare('DELETE FROM sessions WHERE user_id = ?')->execute([$x['id']]);
       break;
     }
     case 'student.remove': {
-      need_teacher($u);
-      $s = $d->prepare("SELECT id FROM users WHERE id = ? AND class_id = ? AND role = 'student'"); $s->execute([(int)($b['id'] ?? 0), $cid]); $x = $s->fetch(); if (!$x) fail('پیدا نشد.', 404);
-      $d->prepare('DELETE FROM users WHERE id = ?')->execute([$x['id']]);
+      need_teacher($u); $sid = (int)($b['id'] ?? 0);
+      $s = $d->prepare('SELECT 1 FROM memberships WHERE user_id = ? AND class_id = ?'); $s->execute([$sid, $cid]); if (!$s->fetch()) fail('پیدا نشد.', 404);
+      $d->prepare('DELETE FROM memberships WHERE user_id = ? AND class_id = ?')->execute([$sid, $cid]);
       break;
     }
     default: fail('کار نامعتبر.');
@@ -271,7 +340,7 @@ function do_act(array $u): void {
 }
 
 function do_upload(array $u): void {
-  need_teacher($u);
+  need_teacher($u); if (!$u['class_id']) fail('اول یه کلاس بساز.', 409);
   $f = $_FILES['file'] ?? null;
   if (!$f || !is_array($f)) fail('فایلی نیومد.');
   $e = (int)($f['error'] ?? 0);
