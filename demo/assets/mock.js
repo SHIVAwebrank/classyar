@@ -1,19 +1,22 @@
 /* بک‌اند نمونه: همه‌چیز فقط تو مرورگر خود بازدیدکننده ذخیره می‌شه (localStorage). */
 (function () {
-  var KEY = "cy-demo-v4", now = function () { return Math.floor(Date.now() / 1000); };
+  var KEY = "cy-demo-v5", now = function () { return Math.floor(Date.now() / 1000); };
   function seed() {
     var t = now();
     var c1 = { id: 1, tid: 1, name: "ریاضی دهم", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null,
       packs: [{ id: 1, ts: t - 7200, title: "راهنمای شروع (درس نمونه)", items: [{ type: "pdf", label: "راهنمای دانش‌آموز (PDF)", mb: 0.03, url: "sample.pdf" }] }],
       notes: [{ id: 1, ts: t - 86400, title: "خلاصه‌ی فصل اول", text: "یه خلاصه‌ی یک‌صفحه‌ای برای مرور قبل از امتحان.", url: "sample.pdf", approved: 0, by_teacher: 0, uid: 10 }],
       qs: [{ id: 1, ts: t - 5000, title: "چطوری سوالم رو با عکس بپرسم؟", tag: "راهنما", text: "می‌خوام عکس سوال کتاب رو بذارم.", img: "", aud: "", approved: 1, pin: 0, uid: 10, answers: [{ id: 1, ts: t - 4000, text: "تو بخش «سوال و جواب» روی «سوال جدید» بزن و بعد «عکس بذار». عکس خودش کوچیک می‌شه که دیتای زیادی نخوره.", img: "", aud: "", approved: 1, best: 1, teacher: 1, uid: 1 }] }],
-      helps: [{ id: 2, ts: t - 3000, need: "book", note: "کتاب این ترم رو گیرم نمیاد.", contact: "", reply: "", done: 0, uid: 10 }] };
+      helps: [{ id: 2, ts: t - 3000, need: "book", note: "کتاب این ترم رو گیرم نمیاد.", contact: "", reply: "", done: 0, uid: 10 }],
+      asg: [{ id: 20, ts: t - 10000, title: "تمرین‌های ۱ تا ۵ صفحه‌ی ۳۴", text: "راه‌حل رو بنویس یا عکس برگه‌ت رو بفرست.", due: t + 86400, subs: [
+        { id: 21, uid: 10, text: "۱) ۱۲  ۲) ۷  ۳) ۱۸  ۴) ۵  ۵) ۲۰", img: "", aud: "", status: "pending", feedback: "", ts: t - 4000 },
+        { id: 22, uid: 11, text: "فقط تا تمرین ۳ رسیدم: ۱) ۱۲  ۲) ۹  ۳) ۱۸", img: "", aud: "", status: "pending", feedback: "", ts: t - 2500 }] }] };
     var c2 = { id: 2, tid: 2, name: "ادبیات دهم", notice: "", closed: null,
       packs: [{ id: 3, ts: t - 9000, title: "آرایه‌های ادبی: مرور", items: [{ type: "pdf", label: "جزوه‌ی خلاصه", mb: 0.03, url: "sample.pdf" }] }], notes: [], qs: [], helps: [] };
     return { seq: 100, meId: 0, cur: 0,
       U: { 1: { id: 1, role: "teacher", login: "rezaei", display: "خانم رضایی", email: "", phone: "", status: "active" }, 2: { id: 2, role: "teacher", login: "karimi", display: "آقای کریمی", email: "", phone: "", status: "active" },
-        3: { id: 3, role: "admin", login: "boss", display: "مدیر آموزشگاه", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" } },
-      C: { 1: c1, 2: c2 }, mem: { 10: [1, 2] }, reqs: [] };
+        3: { id: 3, role: "admin", login: "boss", display: "مدیر آموزشگاه", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" }, 11: { id: 11, role: "student", login: "amir", display: "امیر محمدی", email: "", phone: "", status: "active" }, 12: { id: 12, role: "student", login: "negar", display: "نگار کاظمی", email: "", phone: "", status: "active" } },
+      C: { 1: c1, 2: c2 }, mem: { 10: [1, 2], 11: [1], 12: [1] }, reqs: [] };
   }
   var D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!D || !D.C) D = seed();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
@@ -25,6 +28,7 @@
   function myClasses() { var u = me(); if (!u) return []; if (u.role === "teacher") return Object.keys(D.C).filter(function (i) { return D.C[i].tid === u.id; }).map(Number); if (u.role === "student") return (D.mem[u.id] || []).slice(); return []; }
   function view() {
     var u = me(), T = u.role === "teacher", ids = myClasses(), ex = { role: u.role, name: u.display, login: u.login, email: u.email, phone: u.phone };
+    if (T) ex.remind = u.remind == null ? 3 : u.remind;
     if (u.role === "admin") {
       var ts = Object.keys(D.U).filter(function (i) { return D.U[i].role === "teacher"; }).map(function (i) { var x = D.U[i]; return { id: x.id, login: x.login, name: x.display, email: x.email, classes: Object.keys(D.C).filter(function (c) { return D.C[c].tid === x.id; }).map(function (c) { var k = D.C[c]; return { id: k.id, name: k.name, n: Object.keys(D.mem).filter(function (m) { return D.mem[m].indexOf(k.id) >= 0; }).length }; }) }; });
       var st = Object.keys(D.U).filter(function (i) { return D.U[i].role === "student"; }).map(function (i) { var x = D.U[i]; return { id: x.id, login: x.login, name: x.display, phone: x.phone, email: x.email, status: x.status, classes: (D.mem[x.id] || []).map(function (c) { return D.C[c].name; }) }; });
@@ -34,13 +38,32 @@
       : D.reqs.filter(function (r) { return r.uid === u.id; }).map(function (r) { return { class_id: r.cid, ts: r.ts, class: D.C[r.cid].name, teacher: tname(D.C[r.cid]) }; });
     if (ids.indexOf(D.cur) < 0) D.cur = ids[0] || 0;
     var list = ids.map(function (i) { var c = D.C[i], e = { id: i, name: c.name, teacher: tname(c), active: i === D.cur }; if (T) { e.code = "DEMO" + i; e.wait = c.qs.filter(function (q) { return !q.approved; }).length + c.notes.filter(function (n) { return !n.approved; }).length; e.req = reqs.filter(function (r) { return r.class_id === i; }).length; } return e; });
-    if (!D.cur) return { me: ex, classes: list, cls: null, packs: [], notes: [], qs: [], helps: [], requests: reqs };
+    var todo = null;
+    if (T) {
+      var tt = 0;
+      todo = { total: 0, oldest: 0, classes: ids.map(function (i) {
+        var c = D.C[i], o = { id: i, name: c.name, req: reqs.filter(function (r) { return r.class_id === i; }).length, qwait: c.qs.filter(function (q) { return !q.approved; }).length,
+          noans: c.qs.filter(function (q) { return q.approved && !q.answers.some(function (a) { return a.teacher; }); }).length,
+          await: c.qs.reduce(function (n, q) { return n + q.answers.filter(function (a) { return !a.approved; }).length; }, 0), nwait: c.notes.filter(function (n) { return !n.approved; }).length, help: c.helps.filter(function (h) { return !h.done; }).length };
+        o.wcheck = (c.asg || []).reduce(function (n, a) { return n + a.subs.filter(function (x) { return x.status === "pending"; }).length; }, 0);
+        o.late = (c.asg || []).reduce(function (n, a) { if (!a.due || a.due > now()) return n; return n + Object.keys(D.mem).filter(function (m) { return D.mem[m].indexOf(i) >= 0 && !a.subs.some(function (x) { return x.uid === +m; }); }).length; }, 0);
+        o.total = o.req + o.qwait + o.noans + o.await + o.nwait + o.help + o.wcheck + o.late; tt += o.total; return o; }) }; todo.total = tt;
+      reqs.forEach(function (r) { if (!todo.oldest || r.ts < todo.oldest) todo.oldest = r.ts; });
+    }
+    if (!D.cur) return { me: ex, classes: list, cls: null, packs: [], notes: [], qs: [], helps: [], requests: reqs, todo: todo };
     var k = JSON.parse(JSON.stringify(K())), cls = { id: D.cur, name: k.name, teacher: tname(k), notice: k.notice, notice_ts: now(), closed: k.closed }; if (T) cls.code = "DEMO" + D.cur;
     var mine = function (x) { return x.uid === u.id; };
     var notes = k.notes.filter(function (n) { return T || n.approved || mine(n); }).map(function (n) { n.mine = mine(n); return n; });
     var qs = k.qs.filter(function (q) { return T || q.approved || mine(q); }).map(function (q) { q.mine = mine(q); q.answers = q.answers.filter(function (a) { return T || a.approved || mine(a); }).map(function (a) { a.mine = mine(a); return a; }); return q; });
     var helps = k.helps.filter(function (h) { return T || mine(h); });
-    var o = { me: ex, classes: list, cls: cls, packs: k.packs, notes: notes, qs: qs, helps: helps, requests: reqs };
+    var asg = (k.asg || []).map(function (a) {
+      var e = { id: a.id, title: a.title, text: a.text, due: a.due || 0, ts: a.ts };
+      var fm = function (x) { return { id: x.id, uid: x.uid, text: x.text, img: x.img, aud: x.aud, status: x.status, feedback: x.feedback, ts: x.ts }; };
+      if (T) { var mem = Object.keys(D.mem).filter(function (m) { return D.mem[m].indexOf(D.cur) >= 0; }); e.subs = []; e.missing = [];
+        mem.forEach(function (m) { var sb = a.subs.filter(function (x) { return x.uid === +m; })[0], nm = D.U[m].display; if (sb) { var q = fm(sb); q.name = nm; e.subs.push(q); } else e.missing.push(nm); }); }
+      else { var sm = a.subs.filter(function (x) { return x.uid === u.id; })[0]; if (sm) e.mine = fm(sm); }
+      return e; }).reverse();
+    var o = { me: ex, classes: list, cls: cls, assigns: asg, packs: k.packs, notes: notes, qs: qs, helps: helps, requests: reqs, todo: todo };
     if (T) o.students = Object.keys(D.mem).filter(function (m) { return D.mem[m].indexOf(D.cur) >= 0; }).map(function (m) { var x = D.U[m]; return { id: x.id, nick: x.display, login: x.login, phone: x.phone, created: now() - 86400 }; });
     return o;
   }
@@ -59,10 +82,16 @@
     "closed.set": function (b) { K().closed = { ts: now(), pack_id: +b.pack_id, ex: (b.ex || []).map(function (x) { return String(x).trim(); }).filter(Boolean), note: b.note || "" }; },
     "closed.clear": function () { K().closed = null; }, "notice.set": function (b) { K().notice = String(b.text || "").slice(0, 300); }, "class.rename": function (b) { K().name = b.name; },
     "help.create": function (b) { K().helps.unshift({ id: ++D.seq, ts: now(), need: b.need, note: b.note, contact: b.contact || "", reply: "", done: 0, uid: D.meId }); },
+    "assignment.create": function (b) { var k = K(); (k.asg = k.asg || []).push({ id: ++D.seq, ts: now(), title: b.title, text: b.text || "", due: b.days ? now() + b.days * 86400 : 0, subs: [] }); },
+    "assignment.delete": function (b) { var k = K(); k.asg = (k.asg || []).filter(function (a) { return a.id !== b.id; }); },
+    "work.submit": function (b) { var a = find(K().asg || [], b.assignment_id); if (!a) throw new Error("این تکلیف پیدا نشد."); var o = a.subs.filter(function (x) { return x.uid === D.meId; })[0];
+      if (!(b.text || b.img || b.aud)) throw new Error("یه چیزی بنویس یا عکس/صدا بذار."); if (o && o.status === "ok") throw new Error("این تکلیف تأیید شده و دیگه نمی‌شه عوضش کرد.");
+      if (o) { o.text = b.text || ""; o.img = b.img || ""; o.aud = b.aud || ""; o.status = "pending"; o.ts = now(); } else a.subs.push({ id: ++D.seq, uid: D.meId, text: b.text || "", img: b.img || "", aud: b.aud || "", status: "pending", feedback: "", ts: now() }); },
+    "work.check": function (b) { (K().asg || []).forEach(function (a) { var x = find(a.subs, b.id); if (x) { if (b.status === "redo" && !String(b.feedback || "").trim()) throw new Error("بنویس چی باید درست بشه."); x.status = b.status; x.feedback = b.feedback || ""; } }); },
     "help.reply": function (b) { var h = find(K().helps, b.id); h.reply = b.reply; h.done = 1; }, "help.toggle": function (b) { var h = find(K().helps, b.id); h.done = h.done ? 0 : 1; },
     "student.remove": function (b) { D.mem[b.id] = (D.mem[b.id] || []).filter(function (c) { return c !== D.cur; }); }, "student.reset": function () {},
     "student.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "student", login: String(b.nick), display: b.name || b.nick, email: "", phone: b.phone || "", status: "active" }; D.mem[id] = [D.cur]; },
-    "profile.set": function (b) { var u = me(); u.email = b.email || ""; u.phone = b.phone || ""; if (b.name) u.display = b.name; },
+    "profile.set": function (b) { var u = me(); u.email = b.email || ""; u.phone = b.phone || ""; if (b.name) u.display = b.name; if (b.remind != null) u.remind = +b.remind; },
     "request.approve": function (b) { var r = find(D.reqs, b.id); if (!r) throw new Error("پیدا نشد."); D.mem[r.uid] = (D.mem[r.uid] || []).concat([r.cid]); D.U[r.uid].status = "active"; D.reqs = D.reqs.filter(function (x) { return x.id !== b.id; }); },
     "request.reject": function (b) { var r = find(D.reqs, b.id); if (!r) throw new Error("پیدا نشد."); D.reqs = D.reqs.filter(function (x) { return x.id !== b.id; }); var u = D.U[r.uid]; if (u.status === "pending" && !D.reqs.some(function (x) { return x.uid === u.id; })) delete D.U[u.id]; },
     "teacher.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "teacher", login: String(b.user), display: b.display || b.user, email: b.email || "", phone: "", status: "active" }; if (b.class_name) { var c = ++D.seq; D.C[c] = { id: c, tid: id, name: b.class_name, notice: "", closed: null, packs: [], notes: [], qs: [], helps: [] }; } },
@@ -71,7 +100,7 @@
     "user.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "student", login: String(b.nick), display: b.name || b.nick, email: b.email || "", phone: b.phone || "", status: "active" }; D.mem[id] = [b.class_id]; },
     "user.reset": function () {}, "user.delete": function (b) { delete D.U[b.id]; delete D.mem[b.id]; D.reqs = D.reqs.filter(function (r) { return r.uid !== b.id; }); }
   };
-  var ROLE = { teacher: /^(question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.)/ };
+  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.)/ };
   var real = window.fetch.bind(window);
   window.fetch = function (url, opt) {
     var m = /api\/index\.php\?a=([a-z_]+)/.exec(String(url)); if (!m) return real(url, opt);
