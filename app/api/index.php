@@ -180,6 +180,8 @@ function state(array $u): array {
   $d = db(); $T = $u['role'] === 'teacher'; $uid = (int)$u['id'];
   $me = ['role' => $u['role'], 'name' => $u['display'] !== '' ? $u['display'] : $u['login'], 'login' => $u['login'], 'email' => $u['email'], 'phone' => $u['phone']];
   if ($u['role'] === 'admin') return state_admin($u, $me);
+  $todo = null;
+  if ($T) { $me['remind'] = teacher_per_day($uid); $todo = teacher_todo($uid); }
   $reqs = [];
   if ($T) {
     $q = $d->prepare("SELECT r.id, r.ts, r.class_id, c.name AS cname, u.display, u.login, u.phone FROM join_requests r JOIN classes c ON c.id = r.class_id JOIN users u ON u.id = r.user_id WHERE c.teacher_id = ? ORDER BY r.ts"); $q->execute([$uid]);
@@ -200,7 +202,7 @@ function state(array $u): array {
     }
     $list[] = $e;
   }
-  if (!$u['class_id']) return ['me' => $me, 'classes' => $list, 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'requests' => $reqs];
+  if (!$u['class_id']) return ['me' => $me, 'classes' => $list, 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'assigns' => [], 'requests' => $reqs, 'todo' => $todo];
   $cid = (int)$u['class_id'];
   $c = $d->query("SELECT * FROM classes WHERE id = $cid")->fetch();
   $closed = $c['closed'] !== '' ? json_decode($c['closed'], true) : null;
@@ -248,9 +250,26 @@ function state(array $u): array {
   $s = $d->prepare($sql); $s->execute([$cid]);
   foreach ($s->fetchAll() as $h) $helps[] = ['id' => (int)$h['id'], 'ts' => (int)$h['ts'], 'need' => $h['need'], 'note' => $h['note'], 'contact' => $T ? $h['contact'] : '', 'reply' => $h['reply'], 'done' => (int)$h['done']];
 
-  $out = ['me' => $me, 'classes' => $list,
+  $assigns = [];
+  $as = $d->prepare('SELECT * FROM assignments WHERE class_id = ? ORDER BY ts DESC, id DESC'); $as->execute([$cid]);
+  $mem = [];
+  if ($T) { $mm = $d->prepare("SELECT u.id, u.display, u.login FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.class_id = ?"); $mm->execute([$cid]); $mem = $mm->fetchAll(); }
+  foreach ($as->fetchAll() as $a) {
+    $e = ['id' => (int)$a['id'], 'title' => $a['title'], 'text' => $a['text'], 'due' => (int)$a['due'], 'ts' => (int)$a['ts']];
+    $ss = $d->prepare('SELECT * FROM submissions WHERE assignment_id = ? ORDER BY ts'); $ss->execute([$a['id']]); $rows = $ss->fetchAll();
+    $fmt = fn($r) => ['id' => (int)$r['id'], 'uid' => (int)$r['user_id'], 'text' => $r['text'], 'img' => $r['img'], 'aud' => $r['aud'], 'status' => $r['status'], 'feedback' => $r['feedback'], 'ts' => (int)$r['ts']];
+    if ($T) {
+      $by = []; foreach ($rows as $r) $by[(int)$r['user_id']] = $r;
+      $e['subs'] = []; $e['missing'] = [];
+      foreach ($mem as $m) { $nm = $m['display'] !== '' ? $m['display'] : $m['login'];
+        if (isset($by[(int)$m['id']])) $e['subs'][] = $fmt($by[(int)$m['id']]) + ['name' => $nm]; else $e['missing'][] = $nm; }
+    } else { foreach ($rows as $r) if ((int)$r['user_id'] === $uid) $e['mine'] = $fmt($r); }
+    $assigns[] = $e;
+  }
+
+  $out = ['me' => $me, 'classes' => $list, 'assigns' => $assigns,
           'cls' => ['id' => $cid, 'teacher' => teacher_name($c), 'name' => $c['name'], 'notice' => $c['notice'], 'notice_ts' => (int)$c['notice_ts'], 'closed' => $closed],
-          'packs' => $packs, 'notes' => $notes, 'qs' => $qs, 'helps' => $helps, 'requests' => $reqs];
+          'packs' => $packs, 'notes' => $notes, 'qs' => $qs, 'helps' => $helps, 'requests' => $reqs, 'todo' => $todo];
   if ($T) {
     $out['cls']['code'] = $c['code'];
     $st = $d->prepare("SELECT u.id, u.display, u.login, u.phone, m.joined FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.class_id = ? ORDER BY m.joined DESC"); $st->execute([$cid]);
@@ -306,6 +325,10 @@ function global_act(array $u, array $b, string $t): bool {
     case 'profile.set': {
       $name = array_key_exists('name', $b) ? str($b['name'], 40, 2) : ($u['display'] ?? '');
       $d->prepare('UPDATE users SET display = ?, email = ?, phone = ? WHERE id = ?')->execute([$name, clean_email((string)($b['email'] ?? '')), clean_phone((string)($b['phone'] ?? '')), $uid]);
+      if ($u['role'] === 'teacher' && array_key_exists('remind', $b)) {
+        $n = max(0, min(4, (int)$b['remind']));
+        $d->prepare('INSERT INTO teacher_prefs(user_id, per_day) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET per_day = excluded.per_day')->execute([$uid, $n]);
+      }
       return true;
     }
     case 'request.approve': case 'request.reject': {
@@ -448,6 +471,43 @@ function do_act(array $u): void {
       $ins = $d->prepare('INSERT INTO pack_items(pack_id,type,label,mb,url) VALUES(?,?,?,?,?)');
       foreach ($items as $i) $ins->execute([$pid, $i[0], $i[1], $i[2], $i[3]]);
       $d->commit(); notify_class($cid, 'درس جدید تو «' . $cn . '»', $title);
+      break;
+    }
+    case 'assignment.create': {
+      need_teacher($u); $title = str($b['title'] ?? '', 100, 3);
+      $days = max(0, min(60, (int)($b['days'] ?? 0)));
+      $d->prepare('INSERT INTO assignments(class_id,title,text,due,ts) VALUES(?,?,?,?,?)')->execute([$cid, $title, str($b['text'] ?? '', 800), $days ? $now + $days * 86400 : 0, $now]);
+      notify_class($cid, 'تکلیف جدید تو «' . $cn . '»', $title . ($days ? "\nمهلت: " . $days . ' روز' : ''));
+      break;
+    }
+    case 'assignment.delete': {
+      need_teacher($u); $s = $d->prepare('SELECT id FROM assignments WHERE id = ? AND class_id = ?'); $s->execute([(int)($b['id'] ?? 0), $cid]);
+      if (!$s->fetch()) fail('پیدا نشد.', 404);
+      $d->prepare('DELETE FROM assignments WHERE id = ?')->execute([(int)$b['id']]); break;
+    }
+    case 'work.submit': {
+      if ($T) fail('این کار برای دانش‌آموزه.', 403);
+      $s = $d->prepare('SELECT * FROM assignments WHERE id = ? AND class_id = ?'); $s->execute([(int)($b['assignment_id'] ?? 0), $cid]); $a = $s->fetch();
+      if (!$a) fail('این تکلیف پیدا نشد.', 404);
+      $text = str($b['text'] ?? '', 1500); $img = img_data($b['img'] ?? ''); $aud = aud_data($b['aud'] ?? '');
+      if ($text === '' && $img === '' && $aud === '') fail('یه چیزی بنویس یا عکس/صدا بذار.');
+      $old = $d->prepare('SELECT status FROM submissions WHERE assignment_id = ? AND user_id = ?'); $old->execute([$a['id'], $uid]); $o = $old->fetchColumn();
+      if ($o === 'ok') fail('این تکلیف تأیید شده و دیگه نمی‌شه عوضش کرد.', 409);
+      $d->prepare("INSERT INTO submissions(assignment_id,user_id,text,img,aud,status,feedback,ts,checked) VALUES(?,?,?,?,?,'pending','',?,0)
+        ON CONFLICT(assignment_id,user_id) DO UPDATE SET text=excluded.text, img=excluded.img, aud=excluded.aud, status='pending', ts=excluded.ts, checked=0")
+        ->execute([$a['id'], $uid, $text, $img, $aud, $now]);
+      if ($tid) notify_user($tid, 'تکلیف جدید برای بررسی تو «' . $cn . '»', ($u['display'] ?: $u['login']) . ' «' . $a['title'] . '» رو فرستاد.');
+      break;
+    }
+    case 'work.check': {
+      need_teacher($u); $st = (string)($b['status'] ?? '');
+      if (!in_array($st, ['ok', 'redo'], true)) fail('وضعیت درست نیست.');
+      $s = $d->prepare('SELECT s.*, a.title FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE s.id = ? AND a.class_id = ?'); $s->execute([(int)($b['id'] ?? 0), $cid]); $r = $s->fetch();
+      if (!$r) fail('پیدا نشد.', 404);
+      $fb = str($b['feedback'] ?? '', 400);
+      if ($st === 'redo' && $fb === '') fail('بنویس چی باید درست بشه.');
+      $d->prepare('UPDATE submissions SET status = ?, feedback = ?, checked = ? WHERE id = ?')->execute([$st, $fb, $now, $r['id']]);
+      notify_user((int)$r['user_id'], $st === 'ok' ? 'تکلیفت تأیید شد' : 'تکلیفت نیاز به اصلاح داره', '«' . $r['title'] . '»' . ($fb !== '' ? "\n" . $fb : ''));
       break;
     }
     case 'pack.delete': need_teacher($u); $p = owns('packs', (int)($b['id'] ?? 0), $cid); $d->prepare('DELETE FROM packs WHERE id = ?')->execute([$p['id']]); break;

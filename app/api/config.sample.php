@@ -14,4 +14,7 @@ return [
   // 'mail_from' => 'noreply@example.com',
   // آدرس سایت برای لینک تو ایمیل‌ها (اگه خالی باشه از درخواست حدس زده می‌شه).
   // 'base_url'  => 'https://example.com/classyar/',
+  // یادآوری پیگیری معلم‌ها (api/remind.php از کرون): ساعت‌ها بر اساس این منطقه‌ی زمانی حساب می‌شن.
+  // مثلاً 'remind_tz' => 'Europe/Berlin'  (اگه نذاری، منطقه‌ی زمانی خود سرور).
+  // 'remind_tz' => 'UTC',
 ];

@@ -105,6 +105,16 @@ function create_schema(PDO $d): void {
   CREATE TABLE IF NOT EXISTS join_requests(
     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, ts INTEGER NOT NULL, UNIQUE(user_id, class_id));
+  CREATE TABLE IF NOT EXISTS assignments(
+    id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', due INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS submissions(
+    id INTEGER PRIMARY KEY, assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL DEFAULT '',
+    img TEXT NOT NULL DEFAULT '', aud TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
+    feedback TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0, UNIQUE(assignment_id, user_id));
+  CREATE TABLE IF NOT EXISTS teacher_prefs(
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, per_day INTEGER NOT NULL DEFAULT 3, last INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS sessions(
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     class_id INTEGER, expires INTEGER NOT NULL);
@@ -342,4 +352,84 @@ function create_class(int $teacherId, string $name): array {
   $d = db(); $code = new_code();
   $d->prepare('INSERT INTO classes(name, code, created, teacher_id) VALUES(?,?,?,?)')->execute([$name, $code, time(), $teacherId]);
   return ['class_id' => (int)$d->lastInsertId(), 'code' => $code];
+}
+
+
+/* ---------- پیگیری معلم: کارهای باز + یادآوری چندبار در روز ---------- */
+/** کارهای بازِ هر کلاسِ معلم. همه‌چیز از دیتابیس شمرده می‌شه، چیزی جدا ذخیره نمی‌شه. */
+function teacher_todo(int $tid): array {
+  $d = db(); $out = []; $total = 0; $oldest = 0;
+  $cs = $d->prepare('SELECT id, name FROM classes WHERE teacher_id = ? ORDER BY id'); $cs->execute([$tid]);
+  foreach ($cs->fetchAll() as $c) {
+    $id = (int)$c['id'];
+    $n = fn(string $sql) => (int)$d->query($sql)->fetchColumn();
+    $o = [
+      'id' => $id, 'name' => $c['name'],
+      'req'   => $n("SELECT COUNT(*) FROM join_requests WHERE class_id = $id"),
+      'qwait' => $n("SELECT COUNT(*) FROM questions WHERE class_id = $id AND approved = 0"),
+      'noans' => $n("SELECT COUNT(*) FROM questions q WHERE q.class_id = $id AND q.approved = 1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id AND a.by_teacher = 1)"),
+      'await' => $n("SELECT COUNT(*) FROM answers a JOIN questions q ON q.id = a.question_id WHERE q.class_id = $id AND a.approved = 0"),
+      'nwait' => $n("SELECT COUNT(*) FROM notes WHERE class_id = $id AND approved = 0"),
+      'help'  => $n("SELECT COUNT(*) FROM helps WHERE class_id = $id AND done = 0"),
+      'wcheck' => $n("SELECT COUNT(*) FROM submissions s JOIN assignments a ON a.id = s.assignment_id WHERE a.class_id = $id AND s.status = 'pending'"),
+      // تکلیف‌هایی که مهلتشون گذشته و بعضی از بچه‌ها هنوز چیزی نفرستادن (تعداد نفر)
+      'late'  => $n("SELECT COUNT(*) FROM assignments a JOIN memberships m ON m.class_id = a.class_id WHERE a.class_id = $id AND a.due > 0 AND a.due < " . time() . " AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.assignment_id = a.id AND s.user_id = m.user_id)"),
+    ];
+    $o['total'] = $o['req'] + $o['qwait'] + $o['noans'] + $o['await'] + $o['nwait'] + $o['help'] + $o['wcheck'] + $o['late'];
+    $total += $o['total'];
+    $ts = $n("SELECT MIN(t) FROM (SELECT MIN(ts) t FROM join_requests WHERE class_id = $id UNION ALL SELECT MIN(ts) FROM questions WHERE class_id = $id AND approved = 0 UNION ALL SELECT MIN(ts) FROM notes WHERE class_id = $id AND approved = 0 UNION ALL SELECT MIN(ts) FROM helps WHERE class_id = $id AND done = 0)");
+    if ($ts && (!$oldest || $ts < $oldest)) $oldest = $ts;
+    $out[] = $o;
+  }
+  return ['total' => $total, 'oldest' => $oldest, 'classes' => $out];
+}
+function teacher_per_day(int $tid): int {
+  $s = db()->prepare('SELECT per_day FROM teacher_prefs WHERE user_id = ?'); $s->execute([$tid]);
+  $v = $s->fetchColumn();
+  return $v === false ? 3 : max(0, min(4, (int)$v));
+}
+/** ساعت‌های یادآوری برای «n بار در روز». */
+function remind_hours(int $n): array {
+  return [0 => [], 1 => [9], 2 => [9, 17], 3 => [9, 13, 18], 4 => [9, 12, 15, 19]][max(0, min(4, $n))];
+}
+function todo_text(array $t): string {
+  $lines = [];
+  foreach ($t['classes'] as $c) {
+    if (!$c['total']) continue;
+    $p = [];
+    if ($c['req'])   $p[] = $c['req'] . ' درخواست عضویت';
+    if ($c['help'])  $p[] = $c['help'] . ' درخواست کمک';
+    if ($c['wcheck']) $p[] = $c['wcheck'] . ' تکلیف منتظر بررسی';
+    if ($c['late']) $p[] = $c['late'] . ' تکلیفِ ارسال‌نشده (مهلت گذشته)';
+    if ($c['noans']) $p[] = $c['noans'] . ' سوال بدون جواب';
+    if ($c['qwait']) $p[] = $c['qwait'] . ' سوال منتظر تأیید';
+    if ($c['await']) $p[] = $c['await'] . ' جواب منتظر تأیید';
+    if ($c['nwait']) $p[] = $c['nwait'] . ' جزوه منتظر تأیید';
+    $lines[] = '• ' . $c['name'] . ': ' . implode('، ', $p);
+  }
+  return implode("\n", $lines);
+}
+/**
+ * از کرون صدا زده می‌شه (api/remind.php). برای هر معلمی که ایمیل داره و کار باز داره،
+ * اگه نوبت یادآوریش رسیده باشه ایمیل می‌فرسته. تعداد ایمیل‌های فرستاده‌شده رو برمی‌گردونه.
+ */
+function remind_run(?int $now = null): int {
+  if (!(cfg()['notify'] ?? true)) return 0;
+  if (!empty(cfg()['remind_tz'])) @date_default_timezone_set((string)cfg()['remind_tz']);
+  $now = $now ?? time(); $d = db(); $sent = 0;
+  $q = $d->query("SELECT id, display, email FROM users WHERE role = 'teacher' AND email <> ''");
+  foreach ($q->fetchAll() as $t) {
+    $tid = (int)$t['id'];
+    $slot = 0;
+    foreach (remind_hours(teacher_per_day($tid)) as $h) { $st = mktime($h, 0, 0, (int)date('n', $now), (int)date('j', $now), (int)date('Y', $now)); if ($st <= $now && $now - $st < 3 * 3600) $slot = $st; }
+    if (!$slot) continue;
+    $last = $d->prepare('SELECT last FROM teacher_prefs WHERE user_id = ?'); $last->execute([$tid]);
+    if ((int)$last->fetchColumn() >= $slot) continue;
+    $todo = teacher_todo($tid);
+    $d->prepare('INSERT INTO teacher_prefs(user_id, per_day, last) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET last = excluded.last')->execute([$tid, teacher_per_day($tid), $now]);
+    if (!$todo['total']) continue;
+    notify_user($tid, $todo['total'] . ' کار باز تو کلاس‌یار منتظر توئه', "سلام،\n" . todo_text($todo) . "\n\nبرنامه رو باز کن تا یکی‌یکی برسی بهشون.");
+    $sent++;
+  }
+  return $sent;
 }
