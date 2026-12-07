@@ -18,6 +18,7 @@
 
 <!-- ===== صفحه‌ی اول + ورود ===== -->
 <div id="landing" hidden>
+  <div id="lpNotice" class="lp-notice" hidden role="status"></div>
   <header class="lp-nav"><div class="wrap lp-navin">
     <span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span>
     <nav class="lp-links" aria-label="بخش‌ها"><a href="#feat">امکانات</a><a href="#how">چطوری کار می‌کنه</a><a href="#faq">سوال‌ها</a></nav>
@@ -118,16 +119,18 @@
             <label class="f">معلم<select id="sTeacher"></select></label>
             <label class="f">درس<select id="sClassSel"></select></label>
             <label class="f">اسم و فامیل<input id="sName" autocomplete="name" maxlength="40"></label>
-            <label class="f">شماره‌ی موبایل <em>(اختیاری)</em><input id="sPhone" type="tel" autocomplete="tel" maxlength="20" dir="ltr"></label>
-            <label class="f">ایمیل <em>(اختیاری، برای اعلان)</em><input id="sEmail" type="email" autocomplete="email" maxlength="120" dir="ltr"></label>
+            <details class="opt"><summary>موبایل و ایمیل (اختیاری)</summary>
+              <label class="f">شماره‌ی موبایل <em>(اختیاری)</em><input id="sPhone" type="tel" autocomplete="tel" maxlength="20" dir="ltr"></label>
+              <label class="f">ایمیل <em>(اختیاری، برای اعلان)</em><input id="sEmail" type="email" autocomplete="email" maxlength="120" dir="ltr"></label>
+            </details>
           </div>
           <label class="f">نام کاربری (انگلیسی یا فارسی، بدون فاصله)<input id="sNick" autocomplete="username" maxlength="20"></label>
           <label class="f">رمز<input id="sPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"><small id="sPassHint" class="hint" hidden>حداقل ۶ حرف. جایی یادداشتش کن.</small></label>
-          <p class="msg" id="sMsg" role="alert"></p>
+          <div class="stk"><p class="msg" id="sMsg" role="alert"></p>
           <button class="btn" id="sGo" type="submit">ورود</button>
-          <button class="link" id="sSwap" type="button">اولین باره؟ درخواست عضویت بده</button>
+          <button class="link" id="sSwap" type="button">اولین باره؟ درخواست عضویت بده</button></div>
         </div>
-        <div id="sDone" class="form" hidden><p class="good" id="sDoneText"></p><button class="btn" id="sDoneBtn" type="button">باشه</button></div>
+        <div id="sDone" class="form" hidden><p class="good" id="sDoneText"></p><div class="stk"><button class="btn" id="sDoneBtn" type="button">باشه، می‌فهمم</button></div></div>
       </form>
       <form id="fTeacher" class="form" novalidate hidden>
         <h2 id="tTitle">ورود معلم و مدیر</h2>
@@ -138,9 +141,9 @@
           <label class="f">کلید راه‌اندازی<input id="tInvite" maxlength="100" dir="ltr" autocomplete="off"><small class="hint">همون کلیدی که تو فایل config.php سرور گذاشتی.</small></label>
         </div>
         <p class="hint" id="tHint">معلم‌ها رو مدیر آموزشگاه اضافه می‌کنه؛ نام کاربری و رمز رو از مدیر بگیر.</p>
-        <p class="msg" id="tMsg" role="alert"></p>
+        <div class="stk"><p class="msg" id="tMsg" role="alert"></p>
         <button class="btn" id="tGo" type="submit">ورود</button>
-        <button class="link" id="tSwap" type="button" hidden>اولین راه‌اندازی؟ ساخت حساب مدیر</button>
+        <button class="link" id="tSwap" type="button" hidden>اولین راه‌اندازی؟ ساخت حساب مدیر</button></div>
       </form>
     </div>
   </dialog>

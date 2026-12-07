@@ -84,7 +84,7 @@ function dir_data(): array {
 }
 function do_directory(): void {
   $n = db()->query("SELECT COUNT(*) FROM users WHERE role='admin'")->fetchColumn();
-  out(['teachers' => dir_data(), 'needs_admin' => (int)$n === 0]);
+  out(['teachers' => dir_data(), 'needs_admin' => (int)$n === 0, 'notice' => site_notice(), 'closed' => closed_today()]);
 }
 
 function new_student_fields(array $b): array {
@@ -200,6 +200,9 @@ function do_change_password(array $u): void {
 
 /* ---------- وضعیت (state) ---------- */
 function state(array $u): array {
+  $r = state_inner($u); $r['notice'] = site_notice(); return $r;
+}
+function state_inner(array $u): array {
   $d = db(); $T = $u['role'] === 'teacher'; $uid = (int)$u['id'];
   $me = ['role' => $u['role'], 'name' => $u['display'] !== '' ? $u['display'] : $u['login'], 'login' => $u['login'], 'email' => $u['email'], 'phone' => $u['phone']];
   if (push_enabled()) { $me['push'] = vapid_keys()['pub']; $pc = db()->prepare('SELECT COUNT(*) FROM push_subs WHERE user_id = ?'); $pc->execute([(int)$u['id']]); $me['push_n'] = (int)$pc->fetchColumn(); }
@@ -313,7 +316,7 @@ function state_admin(array $u, array $me): array {
     $students[] = ['id' => (int)$x['id'], 'login' => $x['login'], 'name' => $x['display'], 'phone' => $x['phone'], 'email' => $x['email'], 'status' => $x['status'], 'classes' => array_column($c->fetchAll(), 'name')];
   }
   $cl = $d->query("SELECT c.id, c.name, u.display AS t FROM classes c LEFT JOIN users u ON u.id = c.teacher_id WHERE c.teacher_id IS NOT NULL ORDER BY u.display, c.name")->fetchAll();
-  return ['me' => $me, 'classes' => [], 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'teachers' => $teachers, 'students' => $students, 'all_classes' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'teacher' => (string)$x['t']], $cl)];
+  return ['me' => $me, 'classes' => [], 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'teachers' => $teachers, 'students' => $students, 'feed' => admin_feed(), 'stats' => ['teachers' => count($teachers), 'students' => count($students)], 'all_classes' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'teacher' => (string)$x['t']], $cl)];
 }
 
 function need_admin(array $u): void { if ($u['role'] !== 'admin') fail('این کار فقط برای مدیره.', 403); }
@@ -346,6 +349,12 @@ function drop_orphan_pending(int $uid): void {
 function global_act(array $u, array $b, string $t): bool {
   $d = db(); $uid = (int)$u['id'];
   switch ($t) {
+    case 'site.notice': {
+      need_admin($u); $text = str($b['text'] ?? '', 300); $kind = ($b['kind'] ?? '') === 'close' ? 'close' : 'info';
+      site_notice_set($text, $kind);
+      if ($text !== '') foreach ($d->query("SELECT id FROM users WHERE role IN ('teacher','student') AND status = 'active' LIMIT 1500")->fetchAll() as $r) notify_user((int)$r['id'], $kind === 'close' ? 'اطلاعیهٔ تعطیلی' : 'اطلاعیه‌ی آموزشگاه', $text);
+      return true;
+    }
     case 'push.test': {
       notify_user($uid, 'اعلان آزمایشی', 'اگه اینو می‌بینی، اعلان روی گوشیت درست کار می‌کنه.'); return true;
     }
@@ -521,7 +530,7 @@ function do_act(array $u): void {
       $old = $d->prepare('SELECT status FROM submissions WHERE assignment_id = ? AND user_id = ?'); $old->execute([$a['id'], $uid]); $o = $old->fetchColumn();
       if ($o === 'ok') fail('این تکلیف تأیید شده و دیگه نمی‌شه عوضش کرد.', 409);
       $d->prepare("INSERT INTO submissions(assignment_id,user_id,text,img,aud,status,feedback,ts,checked) VALUES(?,?,?,?,?,'pending','',?,0)
-        ON CONFLICT(assignment_id,user_id) DO UPDATE SET text=excluded.text, img=excluded.img, aud=excluded.aud, status='pending', ts=excluded.ts, checked=0")
+        ON CONFLICT(assignment_id,user_id) DO UPDATE SET text=excluded.text, img=excluded.img, aud=excluded.aud, status='pending', feedback='', ts=excluded.ts, checked=0")
         ->execute([$a['id'], $uid, $text, $img, $aud, $now]);
       if ($tid) notify_user($tid, 'تکلیف جدید برای بررسی تو «' . $cn . '»', ($u['display'] ?: $u['login']) . ' «' . $a['title'] . '» رو فرستاد.');
       break;

@@ -117,6 +117,7 @@ function create_schema(PDO $d): void {
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL DEFAULT '',
     img TEXT NOT NULL DEFAULT '', aud TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
     feedback TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0, UNIQUE(assignment_id, user_id));
+  CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '');
   CREATE TABLE IF NOT EXISTS teacher_prefs(
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, per_day INTEGER NOT NULL DEFAULT 3, last INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS sessions(
@@ -522,4 +523,47 @@ function remind_run(?int $now = null): int {
     $sent++;
   }
   return $sent;
+}
+
+
+/** اعلان همگانی مدیر (برای همه دیده می‌شه، حتی بدون ورود). */
+function site_notice(): ?array {
+  $s = db()->prepare("SELECT v FROM settings WHERE k = 'notice'"); $s->execute(); $v = $s->fetchColumn();
+  if (!$v) return null; $j = json_decode((string)$v, true);
+  return is_array($j) && ($j['text'] ?? '') !== '' ? ['text' => (string)$j['text'], 'kind' => ($j['kind'] ?? '') === 'close' ? 'close' : 'info', 'ts' => (int)($j['ts'] ?? 0)] : null;
+}
+function site_notice_set(string $text, string $kind): void {
+  $v = $text === '' ? '' : json_encode(['text' => $text, 'kind' => $kind === 'close' ? 'close' : 'info', 'ts' => time()], JSON_UNESCAPED_UNICODE);
+  db()->prepare("INSERT INTO settings(k, v) VALUES('notice', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")->execute([$v]);
+}
+/** کلاس‌هایی که تو ۲۴ ساعت گذشته «تعطیل» اعلام شدن (فقط اسم، بدون محتوا). */
+function closed_today(): array {
+  $o = [];
+  foreach (db()->query("SELECT c.name, c.closed, u.display AS t FROM classes c JOIN users u ON u.id = c.teacher_id WHERE c.closed != ''")->fetchAll() as $r) {
+    $j = json_decode($r['closed'], true); if (is_array($j) && time() - (int)($j['ts'] ?? 0) < 86400) $o[] = ['name' => $r['name'], 'teacher' => $r['t']];
+  }
+  return $o;
+}
+/** آخرین فعالیت‌ها تو همه‌ی کلاس‌ها، برای مدیر. محتوای درخواست کمک محرمانه نشون داده نمی‌شه. */
+function admin_feed(int $limit = 80): array {
+  $d = db(); $f = [];
+  $nm = "COALESCE(NULLIF(u.display,''), u.login)";
+  $add = function (string $sql, callable $map) use ($d, &$f, $limit) { foreach ($d->query($sql . " ORDER BY 1 DESC LIMIT $limit")->fetchAll() as $r) $f[] = $map($r); };
+  $cut = fn($t) => mb_substr(trim((string)$t), 0, 140);
+  $add("SELECT q.ts, q.class_id, c.name AS cn, q.title AS tx, q.approved AS ap, $nm AS who, u.role AS role FROM questions q JOIN classes c ON c.id=q.class_id LEFT JOIN users u ON u.id=q.user_id",
+    fn($r) => ['k' => 'سوال', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => (string)$r['who'], 'role' => (string)$r['role'], 'text' => $cut($r['tx']), 'ok' => (int)$r['ap']]);
+  $add("SELECT a.ts, q.class_id, c.name AS cn, a.text AS tx, a.approved AS ap, $nm AS who, u.role AS role FROM answers a JOIN questions q ON q.id=a.question_id JOIN classes c ON c.id=q.class_id LEFT JOIN users u ON u.id=a.user_id",
+    fn($r) => ['k' => 'جواب', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => (string)$r['who'], 'role' => (string)$r['role'], 'text' => $cut($r['tx']), 'ok' => (int)$r['ap']]);
+  $add("SELECT n.ts, n.class_id, c.name AS cn, n.title AS tx, n.approved AS ap, $nm AS who, u.role AS role FROM notes n JOIN classes c ON c.id=n.class_id LEFT JOIN users u ON u.id=n.user_id",
+    fn($r) => ['k' => 'جزوه', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => (string)$r['who'], 'role' => (string)$r['role'], 'text' => $cut($r['tx']), 'ok' => (int)$r['ap']]);
+  $add("SELECT p.ts, p.class_id, c.name AS cn, p.title AS tx, 1 AS ap, COALESCE(NULLIF(u.display,''), u.login) AS who, 'teacher' AS role FROM packs p JOIN classes c ON c.id=p.class_id LEFT JOIN users u ON u.id=c.teacher_id",
+    fn($r) => ['k' => 'درس', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => (string)$r['who'], 'role' => 'teacher', 'text' => $cut($r['tx']), 'ok' => 1]);
+  $add("SELECT a.ts, a.class_id, c.name AS cn, a.title AS tx, 1 AS ap, COALESCE(NULLIF(u.display,''), u.login) AS who FROM assignments a JOIN classes c ON c.id=a.class_id LEFT JOIN users u ON u.id=c.teacher_id",
+    fn($r) => ['k' => 'تکلیف', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => (string)$r['who'], 'role' => 'teacher', 'text' => $cut($r['tx']), 'ok' => 1]);
+  $add("SELECT s.ts, a.class_id, c.name AS cn, a.title AS tx, s.status AS st, $nm AS who FROM submissions s JOIN assignments a ON a.id=s.assignment_id JOIN classes c ON c.id=a.class_id LEFT JOIN users u ON u.id=s.user_id",
+    fn($r) => ['k' => 'تحویل تکلیف', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => (string)$r['who'], 'role' => 'student', 'text' => $cut($r['tx']) . ($r['st'] === 'ok' ? ' (تأیید شد)' : ($r['st'] === 'redo' ? ' (برگشت برای اصلاح)' : '')), 'ok' => $r['st'] === 'ok' ? 1 : 0]);
+  $add("SELECT h.ts, h.class_id, c.name AS cn FROM helps h JOIN classes c ON c.id=h.class_id",
+    fn($r) => ['k' => 'کمک محرمانه', 'ts' => (int)$r['ts'], 'cid' => (int)$r['class_id'], 'cls' => $r['cn'], 'who' => '', 'role' => 'student', 'text' => 'محتوا فقط برای معلم قابل دیدنه.', 'ok' => 1]);
+  usort($f, fn($a, $b) => $b['ts'] <=> $a['ts']);
+  return array_slice($f, 0, $limit);
 }

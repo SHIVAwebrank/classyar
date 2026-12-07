@@ -249,3 +249,20 @@ details.nw>form{padding-bottom:16px}
 .sub{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 .secdiv{height:1px;background:var(--line);margin:28px 0 8px}.sech h2{font-size:1.25rem;margin:0}
 .pushbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:8px}.pushbox h3{margin:0}
+
+/* v14: دکمه‌ی ورود همیشه پایین کادر می‌مونه */
+.lp-dlg{max-height:calc(100dvh - 24px);padding-bottom:0}
+.lp-dlg .stk{position:sticky;bottom:0;background:#fff;margin:6px -16px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:grid;gap:6px;z-index:2}
+.stk .msg:empty{display:none}.stk .msg{margin:0}
+.opt{border:1px dashed var(--line);border-radius:12px;padding:8px 12px}.opt summary{cursor:pointer;font-weight:700;color:var(--p)}.opt .f{margin-top:10px}
+.lp-notice{position:sticky;top:0;z-index:30;padding:11px 16px;font-weight:700;text-align:center;background:#fff4d6;color:#6b3f00;border-bottom:2px solid #e0a928;line-height:1.7}
+.lp-notice.close{background:#ffe3e0;color:#7a1410;border-color:#e0675f}.lp-notice small{display:block;font-weight:500;opacity:.85}
+.notice{border-radius:16px;padding:12px 14px;margin-bottom:12px;background:#fff4d6;color:#6b3f00;border:1.5px solid #e0a928;line-height:1.8}
+.notice.close{background:#ffe3e0;color:#7a1410;border-color:#e0675f}.notice b{display:block}.notice small{opacity:.8}
+.feed{display:grid;gap:8px}.fe{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.fe .ftop{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fe .kd{font-weight:800;color:var(--p)}.fe .fcl{background:var(--soft);border-radius:8px;padding:1px 8px;font-size:.82rem}
+.fe .ftx{color:var(--fg);overflow-wrap:anywhere}.fe small{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer;color:var(--muted)}.chips button[aria-pressed=true]{background:var(--p);color:#fff;border-color:var(--p)}
+.astats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.astats div{background:var(--soft);border-radius:14px;padding:10px;text-align:center}.astats b{display:block;font-size:1.4rem;color:var(--ink)}.astats span{font-size:.82rem;color:var(--muted)}
+.clsbtn:disabled i{display:none}
+.setbox>summary{cursor:pointer;font-weight:800;color:var(--ink);padding:4px 0}.setbox .card{box-shadow:none;border:0;padding:10px 0 0;margin:0;background:transparent}
