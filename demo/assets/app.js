@@ -184,7 +184,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 12;
+  var VER = 13;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -335,6 +335,23 @@
   }
   /* اعلان روی گوشی */
   function u8(b64) { var p = "=".repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  function pushEnable() {
+    return navigator.serviceWorker.ready.then(function (reg) { return Notification.requestPermission().then(function (pm) { if (pm !== "granted") throw new Error("اجازه نداده شد."); return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(S.me.push) }); }); })
+      .then(function (sb) { return api("push_subscribe", { endpoint: sb.endpoint }).then(function () { return sb; }); });
+  }
+  /** بالای خونه: همون اول می‌پرسه «اعلان بدیم؟»، مثل بقیه‌ی اپ‌ها. */
+  function pushBanner(p) {
+    var ok = S.me.push && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    try { if (!ok || Notification.permission !== "default" || localStorage.getItem("cy-push-no")) return; } catch (e) { return; }
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sb) {
+      if (sb || !p.isConnected) return;
+      var c = el("section", "card"); c.appendChild(el("h2", "", "خبرها رو همون لحظه بگیر"));
+      c.appendChild(el("p", "hint", T() ? "وقتی سوال، درخواست یا تکلیف تازه‌ای برسه، مثل بقیه‌ی برنامه‌ها یه اعلان رو گوشی‌ات می‌آد." : "وقتی تکلیف، جواب یا تعطیلی برسه، مثل بقیه‌ی برنامه‌ها یه اعلان رو گوشی‌ات می‌آد."));
+      var a = el("div", "acts");
+      a.append(btn("روشن کن", "", function () { pushEnable().then(function () { c.remove(); toast("روشن شد."); }, function (e) { toast(e && e.message ? e.message : "نشد روشن کنم.", 1); }); }), btn("بعداً", "ghost", function () { try { localStorage.setItem("cy-push-no", "1"); } catch (e) {} c.remove(); }));
+      c.appendChild(a); p.insertBefore(c, p.firstChild);
+    }, function () {});
+  }
   function pushBlock(c) {
     var box = el("div", "pushbox"); box.appendChild(el("h3", "", "اعلان روی این گوشی")); var st = el("p", "hint", ""); box.appendChild(st); var row = el("div", "acts"); box.appendChild(row); c.appendChild(box);
     var key = S.me.push, ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -350,8 +367,7 @@
       } else {
         st.textContent = "روشن کن تا مثل پیام‌رسان، تکلیف و جواب و تعطیلی رو همون لحظه ببینی. رسیدنش به سرویس اعلان گوشی بستگی داره و صد در صد تضمین نیست.";
         row.appendChild(btn("روشن کردن اعلان", "", function () {
-          navigator.serviceWorker.ready.then(function (reg) { return Notification.requestPermission().then(function (pm) { if (pm !== "granted") throw new Error("اجازه نداده شد."); return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }); }); })
-            .then(function (sb) { return api("push_subscribe", { endpoint: sb.endpoint }).then(function () { rerender(sb); toast("روشن شد. می‌تونی یه اعلان آزمایشی بفرستی."); }); })
+          pushEnable().then(function (sb) { rerender(sb); toast("روشن شد. می‌تونی یه اعلان آزمایشی بفرستی."); })
             .catch(function (e) { toast(e && e.message ? e.message : "نشد روشن کنم.", 1); rerender(null); });
         }));
       }
@@ -375,6 +391,7 @@
     f.onsubmit = function (ev) { ev.preventDefault(); var o = { type: "profile.set", name: S.me.name, email: em.value.trim(), phone: T() ? "" : ph.value.trim() }; if (rm) o.remind = +rm.value; act(o, "ذخیره شد."); }; c.appendChild(f); pushBlock(c); p.appendChild(c);
   }
   function homeS(p) {
+    pushBanner(p);
     var h = el("section", "card"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "", "الان تو کلاس «" + S.cls.name + "» هستی" + (S.cls.teacher ? " (معلم: " + S.cls.teacher + ")" : "") + "." + ((S.classes || []).length > 1 ? " تو " + fa(S.classes.length) + " کلاس عضوی؛ از بالا کلاس رو عوض کن." : ""))); if ((S.classes || []).length < 2) h.appendChild(btn("افزودن کلاس با کد", "ghost", classDialog)); p.appendChild(h);
     if (S.cls.notice) { var n = el("div", "note info"); n.appendChild(el("b", "", "اطلاعیه‌ی معلم: ")); n.append(S.cls.notice); p.appendChild(n); }
     closedCard(p);
@@ -422,6 +439,7 @@
     p.appendChild(c);
   }
   function homeT(p) {
+    pushBanner(p);
     todoCard(p);
     var inviteLink = location.origin + location.pathname.replace(/[^/]*$/, "");
     var invMsg = "برای ورود به «" + S.cls.name + "» این لینک رو باز کن:\n" + inviteLink + "\n«من دانش‌آموزم» رو بزن، معلم و درس رو انتخاب کن و درخواست عضویت بده. معلم تأییدت می‌کنه.";
