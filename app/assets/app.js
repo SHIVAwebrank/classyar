@@ -99,10 +99,11 @@
   var S = null, view = "home", poll = null;
   function T() { return S.me.role === "teacher"; }
   function A() { return S.me.role === "admin"; }
-  function fixView() { if (!navItems().some(function (x) { return x[0] === view; })) view = navItems()[0][0]; }
+  var ALIAS = { notes: "packs", help: "qa" };
+  function fixView() { if (ALIAS[view]) view = ALIAS[view]; if (!navItems().some(function (x) { return x[0] === view; })) view = navItems()[0][0]; }
   function navItems() {
     if (A()) return [["teachers", "معلم‌ها", "users"], ["astudents", "دانش‌آموزها", "file"]];
-    var t = T(), n = [["home", "خانه", "home"], ["packs", "درس‌ها", "book"], ["notes", "جزوه‌ها", "file"], ["qa", t ? "سوال‌ها" : "سوال و جواب", "q"], ["work", "تکلیف", "check"], ["help", t ? "درخواست‌ها" : "کمک", "help"]];
+    var t = T(), n = [["home", "خانه", "home"], ["packs", "درس و جزوه", "book"], ["qa", "سوال و کمک", "q"], ["work", "تکلیف", "check"]];
     if (t) n.push(["students", "بچه‌ها", "users"]); return n;
   }
   function counts() {
@@ -127,11 +128,11 @@
   function act(obj, okMsg) {
     return api("act", obj).then(function () { if (okMsg) toast(okMsg); return refresh(); }, function (e) { toast(e.message, 1); throw e; });
   }
-  function go(v) { view = v; try { history.replaceState(null, "", "#" + v); } catch (e) {} renderApp(); window.scrollTo(0, 0); }
+  function go(v) { view = ALIAS[v] || v; try { history.replaceState(null, "", "#" + v); } catch (e) {} renderApp(); window.scrollTo(0, 0); }
   function renderApp() {
     var c = counts(), items = navItems(), nav = $("#nav"), bot = $("#bottom"); nav.textContent = ""; bot.textContent = ""; if (!S.cls && !A()) { items = []; }
     items.forEach(function (x) {
-      var n = 0, w = 0; if (T()) n = x[0] === "notes" ? c.notes : x[0] === "qa" ? c.qa : x[0] === "help" ? c.help : x[0] === "students" ? c.req : x[0] === "work" ? c.wcheck : 0; else w = x[0] === "notes" ? c.wait.notes : x[0] === "qa" ? c.wait.qa : x[0] === "work" ? c.todoWork : 0;
+      var n = 0, w = 0; if (T()) n = x[0] === "packs" ? c.notes : x[0] === "qa" ? c.qa + c.help : x[0] === "students" ? c.req : x[0] === "work" ? c.wcheck : 0; else w = x[0] === "packs" ? c.wait.notes : x[0] === "qa" ? c.wait.qa : x[0] === "work" ? c.todoWork : 0;
       [["ni", nav], ["bi", bot]].forEach(function (p) {
         var b = el("button", p[0]); b.type = "button"; b.appendChild(svg(IC[x[2]])); b.appendChild(el("span", "", x[1])); if (n) b.appendChild(el("span", "bdg", fa(n))); else if (w) { var wb = el("span", "bdg wait", fa(w)); wb.title = "منتظر تأیید معلم"; b.appendChild(wb); }
         if (x[0] === view) b.setAttribute("aria-current", "page"); b.onclick = function () { go(x[0]); }; p[1].appendChild(b);
@@ -183,7 +184,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 10;
+  var VER = 11;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -216,7 +217,8 @@
   function field(label, node, opt) { var l = el("label", "f"); l.append(label + (opt ? " " : "")); if (opt) l.appendChild(el("em", "", "(اختیاری)")); l.appendChild(node); return l; }
   function inp(type, max, ph) { var i = el("input"); i.type = type || "text"; if (max) i.maxLength = max; if (ph) i.placeholder = ph; return i; }
   function btn(text, cls, fn) { var b = el("button", "btn sm " + (cls || ""), text); b.type = "button"; if (fn) b.onclick = fn; return b; }
-  function head(p, title, sub) { var h = el("div", "pagehead"); h.appendChild(el("h1", "", title)); if (sub) h.appendChild(el("p", "", sub)); p.appendChild(h); }
+  var SUBH = false;
+  function head(p, title, sub) { var h = el("div", SUBH ? "pagehead sech" : "pagehead"); h.appendChild(el(SUBH ? "h2" : "h1", "", title)); if (sub) h.appendChild(el("p", "", sub)); p.appendChild(h); }
   function copy(text, label) {
     var done = function () { toast(label || "کپی شد"); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
@@ -638,6 +640,13 @@
     var d = $("#dlg"), b = $("#dlgBody"); b.textContent = ""; b.appendChild(el("h3", "", "رمز جدید برای " + s.nick)); var i = el("input"); i.type = "text"; i.placeholder = "رمز جدید (حداقل ۶ حرف)"; i.setAttribute("aria-label", "رمز جدید"); i.dir = "ltr"; b.append(i, el("p", "hint", "رمز رو به خود بچه بگو. با این کار از همه‌ی دستگاه‌هاش خارج می‌شه.")); $("#dlgOk").textContent = "عوض کن";
     d.onclose = function () { if (d.returnValue === "ok") act({ type: "student.reset", id: s.id, pass: i.value }, "رمز عوض شد.").catch(function () {}); }; d.showModal();
   }
+
+  /* منوی ساده: «درس و جزوه» و «سوال و کمک» هر کدوم دو بخش رو یک‌جا نشون می‌دن */
+  (function () {
+    var P = VIEWS.packs, N = VIEWS.notes, Q = VIEWS.qa, H = VIEWS.help;
+    function both(a, b) { return function (p) { a(p); var d = el("div", "secdiv"); p.appendChild(d); SUBH = true; try { b(p); } finally { SUBH = false; } }; }
+    VIEWS.packs = both(P, N); VIEWS.qa = both(Q, H);
+  })();
 
   /* ---------- پنل مدیر ---------- */
   function inl(label, ph, type, fn) {
