@@ -26,7 +26,25 @@
   function K() { return D.C[D.cur]; }
   function tname(c) { return (D.U[c.tid] || {}).display || ""; }
   function myClasses() { var u = me(); if (!u) return []; if (u.role === "teacher") return Object.keys(D.C).filter(function (i) { return D.C[i].tid === u.id; }).map(Number); if (u.role === "student") return (D.mem[u.id] || []).slice(); return []; }
+  function closedList() { return Object.keys(D.C).filter(function (i) { var z = D.C[i].closed; return z && now() - z.ts < 86400; }).map(function (i) { return { name: D.C[i].name, teacher: tname(D.C[i]) }; }); }
+  function feed() {
+    var f = [], nm = function (id) { var x = D.U[id]; return x ? (x.display || x.login) : ""; };
+    Object.keys(D.C).forEach(function (i) { var k = D.C[i], c = { cid: +i, cls: k.name }, tn = tname(k);
+      (k.packs || []).forEach(function (p) { f.push({ k: "درس", ts: p.ts, cid: c.cid, cls: c.cls, who: tn, role: "teacher", text: p.title, ok: 1 }); });
+      (k.notes || []).forEach(function (n) { f.push({ k: "جزوه", ts: n.ts, cid: c.cid, cls: c.cls, who: nm(n.uid), role: "student", text: n.title, ok: n.approved ? 1 : 0 }); });
+      (k.qs || []).forEach(function (q) { f.push({ k: "سوال", ts: q.ts, cid: c.cid, cls: c.cls, who: nm(q.uid), role: "student", text: q.title, ok: q.approved ? 1 : 0 });
+        (q.answers || []).forEach(function (a) { f.push({ k: "جواب", ts: a.ts, cid: c.cid, cls: c.cls, who: a.teacher ? tn : nm(a.uid), role: a.teacher ? "teacher" : "student", text: String(a.text || "").slice(0, 140), ok: a.approved ? 1 : 0 }); }); });
+      (k.helps || []).forEach(function (h) { f.push({ k: "کمک محرمانه", ts: h.ts, cid: c.cid, cls: c.cls, who: "", role: "student", text: "محتوا فقط برای معلم قابل دیدنه.", ok: 1 }); });
+      (k.asg || []).forEach(function (a) { f.push({ k: "تکلیف", ts: a.ts, cid: c.cid, cls: c.cls, who: tn, role: "teacher", text: a.title, ok: 1 });
+        (a.subs || []).forEach(function (x) { f.push({ k: "تحویل تکلیف", ts: x.ts, cid: c.cid, cls: c.cls, who: nm(x.uid), role: "student", text: a.title + (x.status === "ok" ? " (تأیید شد)" : x.status === "redo" ? " (برگشت برای اصلاح)" : ""), ok: x.status === "ok" ? 1 : 0 }); }); }); });
+    f.sort(function (a, b) { return b.ts - a.ts; }); return f.slice(0, 80);
+  }
   function view() {
+    var r = view0(); r.notice = D.notice || null;
+    if (r.me && r.me.role === "admin") { r.feed = feed(); r.stats = { teachers: r.teachers.length, students: r.students.length }; }
+    return r;
+  }
+  function view0() {
     var u = me(), T = u.role === "teacher", ids = myClasses(), ex = { role: u.role, name: u.display, login: u.login, email: u.email, phone: u.phone };
     if (T) ex.remind = u.remind == null ? 3 : u.remind;
     if (u.role === "admin") {
@@ -98,15 +116,15 @@
     "teacher.addclass": function (b) { var c = ++D.seq; D.C[c] = { id: c, tid: b.id, name: b.name, notice: "", closed: null, packs: [], notes: [], qs: [], helps: [] }; },
     "teacher.remove": function (b) { Object.keys(D.C).forEach(function (c) { if (D.C[c].tid === b.id) { Object.keys(D.mem).forEach(function (m) { D.mem[m] = D.mem[m].filter(function (x) { return x !== +c; }); }); D.reqs = D.reqs.filter(function (r) { return r.cid !== +c; }); delete D.C[c]; } }); delete D.U[b.id]; },
     "user.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "student", login: String(b.nick), display: b.name || b.nick, email: b.email || "", phone: b.phone || "", status: "active" }; D.mem[id] = [b.class_id]; },
-    "user.reset": function () {}, "user.delete": function (b) { delete D.U[b.id]; delete D.mem[b.id]; D.reqs = D.reqs.filter(function (r) { return r.uid !== b.id; }); }
+    "site.notice": function (b) { var t = String(b.text || "").trim().slice(0, 300); D.notice = t ? { text: t, kind: b.kind === "close" ? "close" : "info", ts: now() } : null; }, "user.reset": function () {}, "user.delete": function (b) { delete D.U[b.id]; delete D.mem[b.id]; D.reqs = D.reqs.filter(function (r) { return r.uid !== b.id; }); }
   };
-  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.)/ };
+  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.|site\.)/ };
   var real = window.fetch.bind(window);
   window.fetch = function (url, opt) {
     var m = /api\/index\.php\?a=([a-z_]+)/.exec(String(url)); if (!m) return real(url, opt);
     var a = m[1], b = {}; try { b = JSON.parse((opt && opt.body) || "{}"); } catch (e) {}
     var u = me(), role = u ? u.role : "";
-    if (a === "directory") return reply({ teachers: Object.keys(D.U).filter(function (i) { return D.U[i].role === "teacher"; }).map(function (i) { var x = D.U[i]; return { teacher_id: x.id, name: x.display, classes: Object.keys(D.C).filter(function (c) { return D.C[c].tid === x.id; }).map(function (c) { return { id: +c, name: D.C[c].name }; }) }; }).filter(function (t) { return t.classes.length; }), needs_admin: false });
+    if (a === "directory") return reply({ teachers: Object.keys(D.U).filter(function (i) { return D.U[i].role === "teacher"; }).map(function (i) { var x = D.U[i]; return { teacher_id: x.id, name: x.display, classes: Object.keys(D.C).filter(function (c) { return D.C[c].tid === x.id; }).map(function (c) { return { id: +c, name: D.C[c].name }; }) }; }).filter(function (t) { return t.classes.length; }), needs_admin: false, notice: D.notice || null, closed: closedList() });
     if (a === "upload") {
       if (role !== "teacher") return reply({ error: "این کار فقط برای معلمه." }, 403);
       var fl = opt && opt.body && opt.body.get && opt.body.get("file"); if (!fl) return reply({ error: "فایلی نیومد." }, 400);
@@ -139,7 +157,7 @@
     if (a === "act") {
       if (ROLE.admin.test(b.type) && role !== "admin") return reply({ error: "این کار فقط برای مدیره." }, 403);
       if (ROLE.teacher.test(b.type) && role !== "teacher") return reply({ error: "این کار فقط برای معلمه." }, 403);
-      if (!/^(profile|teacher\.|user\.|request\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
+      if (!/^(profile|teacher\.|user\.|request\.|site\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
       try { (A[b.type] || function () { throw new Error("نامعتبر."); })(b, role === "teacher"); } catch (e) { return reply({ error: e.message }, 400); }
       save(); return reply({ ok: true });
     }
