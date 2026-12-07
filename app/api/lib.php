@@ -105,6 +105,10 @@ function create_schema(PDO $d): void {
   CREATE TABLE IF NOT EXISTS join_requests(
     id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, ts INTEGER NOT NULL, UNIQUE(user_id, class_id));
+  CREATE TABLE IF NOT EXISTS push_subs(
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, endpoint TEXT NOT NULL UNIQUE, ts INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS notifs(
+    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS assignments(
     id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
     title TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', due INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL);
@@ -337,11 +341,97 @@ function outbox(string $line): void {
 }
 function notify_user(int $uid, string $subject, string $text): void {
   if (!(cfg()['notify'] ?? true)) return;
-  $s = db()->prepare('SELECT email, phone FROM users WHERE id = ?'); $s->execute([$uid]); $u = $s->fetch();
+  $d = db();
+  $s = $d->prepare('SELECT email, phone FROM users WHERE id = ?'); $s->execute([$uid]); $u = $s->fetch();
   if (!$u) return;
-  $text .= "\n\n" . base_url();
-  if ($u['email'] !== '') { outbox("email uid=$uid subj=$subject"); send_mail($u['email'], $subject, $text); }
-  elseif ($u['phone'] !== '' && sms_send($u['phone'], $subject . "\n" . $text)) outbox("sms uid=$uid subj=$subject");
+  $fallback = ['email' => $u['email'], 'phone' => $u['phone'], 'uid' => $uid, 'subject' => $subject, 'text' => $text . "\n\n" . base_url()];
+  $subs = [];
+  if (push_enabled()) {
+    $d->prepare('INSERT INTO notifs(user_id,title,body,ts) VALUES(?,?,?,?)')->execute([$uid, $subject, $text, time()]);
+    $d->exec('DELETE FROM notifs WHERE ts < ' . (time() - 3 * 86400));
+    $q = $d->prepare('SELECT id, endpoint FROM push_subs WHERE user_id = ?'); $q->execute([$uid]); $subs = $q->fetchAll();
+  }
+  if (!$subs) { notify_fallback($fallback); return; }
+  // اول اعلان گوشی؛ اگه نرسید (یا فرستادن شکست خورد) همون خبر ایمیل/پیامک می‌شه.
+  static $reg = false; if (!$reg) { $reg = true; register_shutdown_function('push_flush'); }
+  $GLOBALS['cy_push'][] = ['subs' => $subs, 'fb' => $fallback];
+}
+function notify_fallback(array $f): void {
+  if ($f['email'] !== '') { outbox("email uid={$f['uid']} subj={$f['subject']}"); send_mail($f['email'], $f['subject'], $f['text']); }
+  elseif ($f['phone'] !== '' && sms_send($f['phone'], $f['subject'] . "\n" . $f['text'])) outbox("sms uid={$f['uid']} subj={$f['subject']}");
+}
+
+/* ---------- اعلان روی گوشی (Web Push بدون محتوا؛ متن رو خود برنامه از سرور می‌گیره) ---------- */
+function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+/** کلید VAPID؛ بار اول ساخته می‌شه و تو data/vapid.json می‌مونه. اگه openssl نباشه null. */
+function vapid_keys(): ?array {
+  static $k = false; if ($k !== false) return $k; $k = null;
+  try {
+    $f = dirname(cfg()['db_path']) . '/vapid.json';
+    if (is_file($f)) { $j = json_decode((string)file_get_contents($f), true); if (!empty($j['pem']) && !empty($j['pub'])) return $k = $j; }
+    if (!function_exists('openssl_pkey_new')) return null;
+    $res = @openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+    if (!$res) return null;
+    openssl_pkey_export($res, $pem); $ec = openssl_pkey_get_details($res)['ec'] ?? null; if (!$ec) return null;
+    $pub = "\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT);
+    $k = ['pem' => $pem, 'pub' => b64u($pub)];
+    if (@file_put_contents($f, json_encode($k), LOCK_EX) === false) return $k = null;
+    @chmod($f, 0600);
+  } catch (Throwable $e) { error_log('classyar vapid: ' . $e->getMessage()); $k = null; }
+  return $k;
+}
+function push_enabled(): bool { return (cfg()['push'] ?? true) && vapid_keys() !== null; }
+/** فقط سرویس‌های اعلانِ شناخته‌شده؛ وگرنه کاربر می‌تونه سرور رو به آدرس دلخواه وصل کنه. */
+function push_endpoint_ok(string $ep): bool {
+  $p = parse_url($ep); if (!$p || empty($p['host']) || strlen($ep) > 600) return false;
+  $host = strtolower($p['host']); $scheme = $p['scheme'] ?? '';
+  foreach ((array)(cfg()['push_hosts'] ?? []) as $h) if ($host === $h) return in_array($scheme, ['https', 'http'], true);
+  if ($scheme !== 'https') return false;
+  foreach (['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com', 'push.microsoft.com'] as $ok)
+    if ($host === $ok || substr($host, -strlen('.' . $ok)) === '.' . $ok) return true;
+  return false;
+}
+function der_to_raw(string $der): string {
+  $o = 2; if (ord($der[1]) & 0x80) $o += ord($der[1]) & 0x7f;
+  $rl = ord($der[$o + 1]); $r = substr($der, $o + 2, $rl); $o += 2 + $rl;
+  $sl = ord($der[$o + 1]); $sg = substr($der, $o + 2, $sl);
+  return str_pad(ltrim($r, "\0"), 32, "\0", STR_PAD_LEFT) . str_pad(ltrim($sg, "\0"), 32, "\0", STR_PAD_LEFT);
+}
+function vapid_auth(string $endpoint): string {
+  $k = vapid_keys(); $p = parse_url($endpoint);
+  $aud = ($p['scheme'] ?? 'https') . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
+  $sub = (string)(cfg()['push_subject'] ?? '');
+  if ($sub === '') { $b = base_url(); $sub = strpos($b, 'https://') === 0 ? $b : 'mailto:' . (preg_match('/<([^>]+)>/', (string)(cfg()['mail_from'] ?? ''), $m) ? $m[1] : 'admin@example.com'); }
+  $in = b64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256'])) . '.' . b64u(json_encode(['aud' => $aud, 'exp' => time() + 43200, 'sub' => $sub]));
+  openssl_sign($in, $der, $k['pem'], OPENSSL_ALGO_SHA256);
+  return 'vapid t=' . $in . '.' . b64u(der_to_raw($der)) . ', k=' . $k['pub'];
+}
+function push_post(string $endpoint): int {
+  $h = ['Authorization: ' . vapid_auth($endpoint), 'TTL: 86400', 'Urgency: high', 'Content-Length: 0'];
+  if (function_exists('curl_init')) {
+    $c = curl_init($endpoint);
+    curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_FOLLOWLOCATION => false]);
+    curl_exec($c); $code = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE); curl_close($c); return $code;
+  }
+  $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $h), 'content' => '', 'timeout' => 6, 'ignore_errors' => true, 'follow_location' => 0]]);
+  @file_get_contents($endpoint, false, $ctx);
+  foreach (($http_response_header ?? []) as $l) if (preg_match('#^HTTP/\S+ (\d+)#', $l, $m)) return (int)$m[1];
+  return 0;
+}
+/** آخر درخواست صدا زده می‌شه (بعد از اینکه جواب به مرورگر رفته). */
+function push_flush(): void {
+  $q = $GLOBALS['cy_push'] ?? []; $GLOBALS['cy_push'] = []; if (!$q) return;
+  ignore_user_abort(true); if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+  foreach ($q as $it) {
+    $ok = false;
+    foreach ($it['subs'] as $sub) {
+      $code = push_post($sub['endpoint']);
+      if ($code >= 200 && $code < 300) { $ok = true; outbox("push uid={$it['fb']['uid']} ok subj={$it['fb']['subject']}"); }
+      elseif ($code === 404 || $code === 410) { try { db()->prepare('DELETE FROM push_subs WHERE id = ?')->execute([$sub['id']]); } catch (Throwable $e) {} }
+      else outbox("push uid={$it['fb']['uid']} failed code=$code");
+    }
+    if (!$ok) notify_fallback($it['fb']);
+  }
 }
 function notify_class(int $cid, string $subject, string $text, int $except = 0): void {
   $s = db()->prepare('SELECT user_id FROM memberships WHERE class_id = ? LIMIT 400'); $s->execute([$cid]);

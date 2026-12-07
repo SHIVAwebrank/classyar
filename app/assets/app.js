@@ -184,7 +184,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 11;
+  var VER = 12;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -333,6 +333,32 @@
     });
     c.appendChild(ol); p.appendChild(c);
   }
+  /* اعلان روی گوشی */
+  function u8(b64) { var p = "=".repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  function pushBlock(c) {
+    var box = el("div", "pushbox"); box.appendChild(el("h3", "", "اعلان روی این گوشی")); var st = el("p", "hint", ""); box.appendChild(st); var row = el("div", "acts"); box.appendChild(row); c.appendChild(box);
+    var key = S.me.push, ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    function rerender(sub) {
+      row.textContent = "";
+      if (!key) { st.textContent = "اعلان روی گوشی تو این نسخه نیست (نسخه‌ی نمونه یا سروری که این قابلیت رو نداره). خبرها با ایمیل می‌رسن."; return; }
+      if (!ok) { st.textContent = ios ? "تو آیفون اول باید کلاس‌یار رو به صفحه‌ی اصلی اضافه کنی (دکمه‌ی اشتراک ← افزودن به صفحه‌ی اصلی) و از همون آیکون بازش کنی." : "این مرورگر اعلان نمی‌ده. با کروم یا فایرفاکس امتحان کن."; return; }
+      if (Notification.permission === "denied") { st.textContent = "اعلان برای این سایت بسته شده. از تنظیمات مرورگر بازش کن و دوباره بیا اینجا."; return; }
+      if (sub) {
+        st.textContent = "اعلان روی این گوشی روشنه. بدون اینکه برنامه باز باشه خبر می‌رسه، مگه اینکه اینترنت یا سرویس اعلان گوشی در دسترس نباشه؛ اون‌موقع خبر با ایمیل می‌رسه.";
+        row.append(btn("فرستادن اعلان آزمایشی", "", function () { act({ type: "push.test" }, "فرستاده شد. چند ثانیه صبر کن."); }), btn("خاموش کن", "ghost", function () { sub.unsubscribe().then(function () { return api("push_unsubscribe", { endpoint: sub.endpoint }); }).then(function () { rerender(null); toast("اعلان این گوشی خاموش شد."); }, function () { toast("نشد خاموش کنم.", 1); }); }));
+      } else {
+        st.textContent = "روشن کن تا مثل پیام‌رسان، تکلیف و جواب و تعطیلی رو همون لحظه ببینی. رسیدنش به سرویس اعلان گوشی بستگی داره و صد در صد تضمین نیست.";
+        row.appendChild(btn("روشن کردن اعلان", "", function () {
+          navigator.serviceWorker.ready.then(function (reg) { return Notification.requestPermission().then(function (pm) { if (pm !== "granted") throw new Error("اجازه نداده شد."); return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(key) }); }); })
+            .then(function (sb) { return api("push_subscribe", { endpoint: sb.endpoint }).then(function () { rerender(sb); toast("روشن شد. می‌تونی یه اعلان آزمایشی بفرستی."); }); })
+            .catch(function (e) { toast(e && e.message ? e.message : "نشد روشن کنم.", 1); rerender(null); });
+        }));
+      }
+    }
+    rerender(null);
+    if (key && ok) navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sb) { if (sb) rerender(sb); }, function () {});
+  }
   function profileCard(p) {
     var c = el("section", "card"); c.appendChild(el("h2", "", "اعلان‌ها"));
     c.appendChild(el("p", "hint", S.me.email ? "خبرها رو به «" + S.me.email + "» می‌فرستیم." : "ایمیلت رو بنویس تا خبر تأیید، جواب‌ها، درس جدید و تعطیلی رو برات بفرستیم. (پوشه‌ی اسپم رو هم نگاه کن.)"));
@@ -346,7 +372,7 @@
     var sb = btn("ذخیره", "", null); sb.type = "submit"; f.append(field("ایمیل", em, 1)); if (!T()) f.appendChild(field("موبایل", ph, 1));
     if (rm) { f.appendChild(field("یادآوری پیگیری", rm, 1)); var rh = el("p", "hint", ""); var upd = function () { rh.textContent = +rm.value ? "ایمیل یادآوری ساعت‌های " + HRS[rm.value] + " (به وقتِ تنظیم‌شده‌ی سرور) می‌رسه؛ فقط وقتی کاری منتظرته. نیاز به ایمیل ثبت‌شده داره و مدیرِ هاست باید کرون رو راه انداخته باشه." : "یادآوری خاموشه. کارهای باز رو همیشه تو خونه می‌بینی."; }; rm.onchange = upd; upd(); f.appendChild(rh); }
     f.appendChild(sb);
-    f.onsubmit = function (ev) { ev.preventDefault(); var o = { type: "profile.set", name: S.me.name, email: em.value.trim(), phone: T() ? "" : ph.value.trim() }; if (rm) o.remind = +rm.value; act(o, "ذخیره شد."); }; c.appendChild(f); p.appendChild(c);
+    f.onsubmit = function (ev) { ev.preventDefault(); var o = { type: "profile.set", name: S.me.name, email: em.value.trim(), phone: T() ? "" : ph.value.trim() }; if (rm) o.remind = +rm.value; act(o, "ذخیره شد."); }; c.appendChild(f); pushBlock(c); p.appendChild(c);
   }
   function homeS(p) {
     var h = el("section", "card"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "", "الان تو کلاس «" + S.cls.name + "» هستی" + (S.cls.teacher ? " (معلم: " + S.cls.teacher + ")" : "") + "." + ((S.classes || []).length > 1 ? " تو " + fa(S.classes.length) + " کلاس عضوی؛ از بالا کلاس رو عوض کن." : ""))); if ((S.classes || []).length < 2) h.appendChild(btn("افزودن کلاس با کد", "ghost", classDialog)); p.appendChild(h);

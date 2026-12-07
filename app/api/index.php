@@ -23,12 +23,35 @@ try {
     case 'leave_class':      post_only(); do_leave_class(require_user()); break;
     case 'switch_class':     post_only(); do_switch_class(require_user()); break;
     case 'create_class':     post_only(); do_create_class(require_user()); break;
+    case 'push_subscribe':   post_only(); do_push_sub(require_user()); break;
+    case 'push_unsubscribe': post_only(); do_push_unsub(require_user()); break;
+    case 'push_pull':        if ($method !== 'GET') fail('روش نامعتبر.', 405); do_push_pull(require_user()); break;
     case 'class_info':       if ($method !== 'GET') fail('روش نامعتبر.', 405); do_class_info(); break;
     default: fail('پیدا نشد.', 404);
   }
 } catch (PDOException $e) {
   error_log('classyar db: ' . $e->getMessage());
   fail('خطای سرور.', 500);
+}
+
+function do_push_sub(array $u): void {
+  if (!push_enabled()) fail('اعلان گوشی تو این سرور روشن نیست.', 409);
+  $b = body(); $ep = (string)($b['endpoint'] ?? '');
+  if (!push_endpoint_ok($ep)) fail('این مرورگر پشتیبانی نمی‌شه.');
+  $d = db();
+  $d->prepare('INSERT INTO push_subs(user_id,endpoint,ts) VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, ts = excluded.ts')->execute([(int)$u['id'], $ep, time()]);
+  $n = $d->prepare('SELECT COUNT(*) FROM push_subs WHERE user_id = ?'); $n->execute([(int)$u['id']]);
+  if ((int)$n->fetchColumn() > 8) $d->prepare('DELETE FROM push_subs WHERE id IN (SELECT id FROM push_subs WHERE user_id = ? ORDER BY ts LIMIT 1)')->execute([(int)$u['id']]);
+  out(['ok' => true]);
+}
+function do_push_unsub(array $u): void {
+  $b = body(); db()->prepare('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?')->execute([(string)($b['endpoint'] ?? ''), (int)$u['id']]);
+  out(['ok' => true]);
+}
+/** سرویس‌ورکر بعد از دریافت اعلان صدا می‌زنه؛ متن خبرهای دو دقیقه‌ی اخیر همین کاربر. */
+function do_push_pull(array $u): void {
+  $s = db()->prepare('SELECT id, title, body FROM notifs WHERE user_id = ? AND ts > ? ORDER BY id DESC LIMIT 3'); $s->execute([(int)$u['id'], time() - 180]);
+  out(['items' => $s->fetchAll()]);
 }
 
 function post_only(): void { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('روش نامعتبر.', 405); }
@@ -179,6 +202,7 @@ function do_change_password(array $u): void {
 function state(array $u): array {
   $d = db(); $T = $u['role'] === 'teacher'; $uid = (int)$u['id'];
   $me = ['role' => $u['role'], 'name' => $u['display'] !== '' ? $u['display'] : $u['login'], 'login' => $u['login'], 'email' => $u['email'], 'phone' => $u['phone']];
+  if (push_enabled()) { $me['push'] = vapid_keys()['pub']; $pc = db()->prepare('SELECT COUNT(*) FROM push_subs WHERE user_id = ?'); $pc->execute([(int)$u['id']]); $me['push_n'] = (int)$pc->fetchColumn(); }
   if ($u['role'] === 'admin') return state_admin($u, $me);
   $todo = null;
   if ($T) { $me['remind'] = teacher_per_day($uid); $todo = teacher_todo($uid); }
@@ -322,6 +346,9 @@ function drop_orphan_pending(int $uid): void {
 function global_act(array $u, array $b, string $t): bool {
   $d = db(); $uid = (int)$u['id'];
   switch ($t) {
+    case 'push.test': {
+      notify_user($uid, 'اعلان آزمایشی', 'اگه اینو می‌بینی، اعلان روی گوشیت درست کار می‌کنه.'); return true;
+    }
     case 'profile.set': {
       $name = array_key_exists('name', $b) ? str($b['name'], 40, 2) : ($u['display'] ?? '');
       $d->prepare('UPDATE users SET display = ?, email = ?, phone = ? WHERE id = ?')->execute([$name, clean_email((string)($b['email'] ?? '')), clean_phone((string)($b['phone'] ?? '')), $uid]);

@@ -17,4 +17,7 @@ return [
   // یادآوری پیگیری معلم‌ها (api/remind.php از کرون): ساعت‌ها بر اساس این منطقه‌ی زمانی حساب می‌شن.
   // مثلاً 'remind_tz' => 'Europe/Berlin'  (اگه نذاری، منطقه‌ی زمانی خود سرور).
   // 'remind_tz' => 'UTC',
+  // اعلان روی گوشی (Web Push). کلید اولین بار خودش تو data/vapid.json ساخته می‌شه؛ نیاز به HTTPS و افزونه‌ی openssl داره.
+  // 'push' => true,                       // false = خاموش (فقط ایمیل)
+  // 'push_subject' => 'mailto:you@yourdomain.com',  // آدرس تماس شما برای سرویس‌های اعلان (اگه base_url https نیست بذار)
 ];
