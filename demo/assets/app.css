@@ -248,3 +248,4 @@ details.nw>form{padding-bottom:16px}
 .todo-row{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.todo-row b{color:var(--ink)}
 .sub{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 .secdiv{height:1px;background:var(--line);margin:28px 0 8px}.sech h2{font-size:1.25rem;margin:0}
+.pushbox{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:8px}.pushbox h3{margin:0}
