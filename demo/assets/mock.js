@@ -40,7 +40,7 @@
     f.sort(function (a, b) { return b.ts - a.ts; }); return f.slice(0, 80);
   }
   function view() {
-    var r = view0(); r.notice = D.notice || null;
+    var r = view0(); r.notice = D.notice || null; if (D.real && r.me) { r.me.as = true; r.helps = []; }
     if (r.me && r.me.role === "admin") { r.feed = feed(); r.stats = { teachers: r.teachers.length, students: r.students.length }; }
     return r;
   }
@@ -116,9 +116,9 @@
     "teacher.addclass": function (b) { var c = ++D.seq; D.C[c] = { id: c, tid: b.id, name: b.name, notice: "", closed: null, packs: [], notes: [], qs: [], helps: [] }; },
     "teacher.remove": function (b) { Object.keys(D.C).forEach(function (c) { if (D.C[c].tid === b.id) { Object.keys(D.mem).forEach(function (m) { D.mem[m] = D.mem[m].filter(function (x) { return x !== +c; }); }); D.reqs = D.reqs.filter(function (r) { return r.cid !== +c; }); delete D.C[c]; } }); delete D.U[b.id]; },
     "user.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "student", login: String(b.nick), display: b.name || b.nick, email: b.email || "", phone: b.phone || "", status: "active" }; D.mem[id] = [b.class_id]; },
-    "site.notice": function (b) { var t = String(b.text || "").trim().slice(0, 300); D.notice = t ? { text: t, kind: b.kind === "close" ? "close" : "info", ts: now() } : null; }, "user.reset": function () {}, "user.delete": function (b) { delete D.U[b.id]; delete D.mem[b.id]; D.reqs = D.reqs.filter(function (r) { return r.uid !== b.id; }); }
+    "admin.as": function (b) { if (!D.U[b.id] || D.U[b.id].role !== "teacher") throw new Error("این معلم پیدا نشد."); D.real = D.meId; D.meId = +b.id; D.cur = 0; }, "admin.back": function () { if (!D.real) throw new Error("الان به‌جای کسی کار نمی‌کنی."); D.meId = D.real; D.real = 0; D.cur = 0; }, "site.notice": function (b) { var t = String(b.text || "").trim().slice(0, 300); D.notice = t ? { text: t, kind: b.kind === "close" ? "close" : "info", ts: now() } : null; }, "user.reset": function () {}, "user.delete": function (b) { delete D.U[b.id]; delete D.mem[b.id]; D.reqs = D.reqs.filter(function (r) { return r.uid !== b.id; }); }
   };
-  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.|site\.)/ };
+  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.|site\.|admin\.as)/ };
   var real = window.fetch.bind(window);
   window.fetch = function (url, opt) {
     var m = /api\/index\.php\?a=([a-z_]+)/.exec(String(url)); if (!m) return real(url, opt);
@@ -134,6 +134,7 @@
     }
     if (a === "state") return u ? reply(view()) : reply({ error: "وارد نشدی." }, 401);
     if (a === "logout") { D.meId = 0; save(); return reply({ ok: true }); }
+    if (a === "login") { var lg = String(b.user || "").toLowerCase(); var isT = Object.keys(D.U).some(function (i) { return (D.U[i].role === "teacher" || D.U[i].role === "admin") && D.U[i].login === lg; }); a = isT ? "login_teacher" : "login_student"; b.nick = b.user; }
     if (a === "login_teacher") { var l = String(b.user || "").toLowerCase(), t = Object.keys(D.U).map(function (i) { return D.U[i]; }).filter(function (x) { return (x.role === "teacher" || x.role === "admin") && x.login === l; })[0]; if (!t) return reply({ error: "تو نمونه این نام‌ها کار می‌کنن: rezaei (معلم)، karimi (معلم)، boss (مدیر). رمز: هر چیزی." }, 401); D.meId = t.id; D.cur = 0; save(); return reply({ ok: true }); }
     if (a === "register_student") {
       var cl = D.C[b.class_id]; if (!cl) return reply({ error: "این درس پیدا نشد." }, 404);
@@ -157,7 +158,7 @@
     if (a === "act") {
       if (ROLE.admin.test(b.type) && role !== "admin") return reply({ error: "این کار فقط برای مدیره." }, 403);
       if (ROLE.teacher.test(b.type) && role !== "teacher") return reply({ error: "این کار فقط برای معلمه." }, 403);
-      if (!/^(profile|teacher\.|user\.|request\.|site\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
+      if (!/^(profile|teacher\.|user\.|request\.|site\.|admin\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
       try { (A[b.type] || function () { throw new Error("نامعتبر."); })(b, role === "teacher"); } catch (e) { return reply({ error: e.message }, 400); }
       save(); return reply({ ok: true });
     }
@@ -170,11 +171,10 @@
   function swap() { if (!D.meId || !D.U[D.meId]) return; var nx = nextOf(); ["pwBtn", "pwBtn2"].forEach(function (id) { var e = document.getElementById(id); if (!e || e.dataset.demo === String(D.meId)) return; e.dataset.demo = String(D.meId); e.textContent = "دیدن به‌عنوان " + nx[1]; e.onclick = function (ev) { ev.stopImmediatePropagation(); window.cyDemoAs(nextOf()[0]); }; }); }
   setInterval(swap, 400);
   window.cyDemoOpen = function (role) {
-    window.cyOpenLogin(role);
+    window.cyOpenLogin();
     setTimeout(function () {
       var $ = function (i) { return document.getElementById(i); };
-      if (role === "student") { var sw = $("sSwap"); if (sw && /درخواست عضویت بده/.test(sw.textContent)) sw.click(); }
-      else { $("tUser").value = "rezaei"; $("tPass").value = "demo1234"; var h = $("tHint"); if (h) h.textContent = "نمونه: rezaei (معلم)، karimi (معلم دیگه)، boss (مدیر). رمز: هر چیزی."; }
+      $("sNick").value = role === "student" ? "sara" : role === "admin" ? "boss" : "rezaei"; $("sPass").value = "demo1234";
     }, 30);
   };
   window.cyDemoReset = function () { localStorage.removeItem(KEY); location.reload(); };

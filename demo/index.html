@@ -30,8 +30,8 @@
       <p class="eyebrow">برای معلم‌ها و دانش‌آموزها</p>
       <h1>کلاس تعطیل شد؟ <em>درس تعطیل نمی‌شه.</em></h1>
       <p class="lead">معلم درس سبک و تمرین رو یه‌جا می‌ذاره. بچه‌ها همون‌جا می‌خونن، سوالشون رو با نوشته، عکس یا صدا می‌پرسن و جواب رو از معلم می‌گیرن. دیگه چیزی تو گروه‌ها و دایرکت گم نمی‌شه.</p>
-      <div class="lp-cta"><button class="btn lg" type="button" onclick="cyDemoOpen('student')">من دانش‌آموزم</button><button class="btn lg ghost" type="button" onclick="cyDemoOpen('teacher')">من معلمم</button></div>
-      <p class="hint lp-note">نسخه‌ی نمونه‌ست؛ هر چی بنویسی فقط تو مرورگر خودت می‌مونه و به کسی نمی‌رسه.</p>
+      <div class="lp-cta"><button class="btn lg" type="button" onclick="cyDemoOpen('teacher')">ورود به‌عنوان معلم (نمونه)</button><button class="btn lg ghost" type="button" onclick="cyDemoOpen('student')">ورود به‌عنوان دانش‌آموز</button><button class="btn lg ghost" type="button" onclick="cyDemoOpen('admin')">ورود به‌عنوان مدیر</button></div>
+      <p class="hint lp-note">معلم یا مدیری؟ همین‌جا «ورود» رو بزن و با نام کاربری و رمزی که مدیر بهت داده وارد شو.</p>
     </div>
     <svg class="art" viewBox="0 0 460 420" role="img" aria-label="یه کارت درس با جزوه، صوت و تمرین، و یه پیام که رسیدن سوال رو نشون می‌ده">
   <defs>
@@ -101,19 +101,16 @@
     </div>
   </div></section>
 
-  <section class="lp-final"><div class="wrap"><h2>امروز یه درس سبک بذار</h2><p>کلاس تعطیل شد هم، بچه‌ها دستشون خالی نمی‌مونه.</p><div class="lp-cta c"><button class="btn lg inv" type="button" onclick="cyDemoOpen('teacher')">من معلمم</button><button class="btn lg inv2" type="button" onclick="cyDemoOpen('student')">من دانش‌آموزم</button></div></div></section>
+  <section class="lp-final"><div class="wrap"><h2>امروز یه درس سبک بذار</h2><p>کلاس تعطیل شد هم، بچه‌ها دستشون خالی نمی‌مونه.</p><div class="lp-cta c"><button class="btn lg inv" type="button" onclick="cyOpenLogin()">ورود</button><button class="btn lg inv2" type="button" onclick="cyOpenLogin('register')">ثبت‌نام دانش‌آموز جدید</button></div></div></section>
   <footer class="lp-foot"><div class="wrap">کلاس‌یار · درس تعطیل نمی‌شه</div></footer>
 
   <dialog id="loginDlg" class="lp-dlg" aria-label="ورود یا ثبت‌نام">
     <button class="lp-x" type="button" aria-label="بستن" onclick="document.getElementById('loginDlg').close()">×</button>
     <div class="logincard" id="loginCard">
       <div class="note info" id="demoBox">نمونه‌ست؛ هر چی بنویسی فقط تو مرورگر خودت می‌مونه. دانش‌آموز تأییدشده: <b dir="ltr">sara</b> · معلم‌ها: <b dir="ltr">rezaei</b> و <b dir="ltr">karimi</b> · مدیر: <b dir="ltr">boss</b> (رمز: هر چیزی). درخواست جدیدت رو با دکمه‌ی «دیدن به‌عنوان معلم» تأیید کن.</div>
-      <div class="seg" role="tablist" aria-label="نقش">
-        <button type="button" role="tab" id="tabStudent" aria-selected="true">دانش‌آموز</button>
-        <button type="button" role="tab" id="tabTeacher" aria-selected="false">معلم</button>
-      </div>
       <form id="fStudent" class="form" novalidate>
-        <h2 id="sTitle">ورود دانش‌آموز</h2>
+        <h2 id="sTitle">ورود</h2>
+        <div id="adminBox" class="adminbox" hidden><b>هنوز مدیری ساخته نشده.</b><span>اگه تو مدیر آموزشگاهی، اول حساب مدیر رو بساز.</span><button class="btn ghost" id="adminGo" type="button">ساخت حساب مدیر</button></div>
         <div id="sFields" class="form">
           <div id="sReg" class="form" hidden>
             <label class="f">معلم<select id="sTeacher"></select></label>
@@ -124,16 +121,16 @@
               <label class="f">ایمیل <em>(اختیاری، برای اعلان)</em><input id="sEmail" type="email" autocomplete="email" maxlength="120" dir="ltr"></label>
             </details>
           </div>
-          <label class="f">نام کاربری (انگلیسی یا فارسی، بدون فاصله)<input id="sNick" autocomplete="username" maxlength="20"></label>
+          <label class="f"><span id="sNickLbl">نام کاربری</span><input id="sNick" autocomplete="username" maxlength="20"></label>
           <label class="f">رمز<input id="sPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"><small id="sPassHint" class="hint" hidden>حداقل ۶ حرف. جایی یادداشتش کن.</small></label>
           <div class="stk"><p class="msg" id="sMsg" role="alert"></p>
           <button class="btn" id="sGo" type="submit">ورود</button>
-          <button class="link" id="sSwap" type="button">اولین باره؟ درخواست عضویت بده</button></div>
+          <div class="orline"><span>اولین باره؟</span></div><button class="btn ghost" id="sSwap" type="button">ثبت‌نام دانش‌آموز جدید</button></div>
         </div>
         <div id="sDone" class="form" hidden><p class="good" id="sDoneText"></p><div class="stk"><button class="btn" id="sDoneBtn" type="button">باشه، می‌فهمم</button></div></div>
       </form>
       <form id="fTeacher" class="form" novalidate hidden>
-        <h2 id="tTitle">ورود معلم و مدیر</h2>
+        <h2 id="tTitle">ساخت حساب مدیر</h2>
         <label class="f">نام کاربری<input id="tUser" autocomplete="username" maxlength="30" dir="ltr"></label>
         <label class="f">رمز<input id="tPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"></label>
         <div id="tNew" hidden>
@@ -143,7 +140,7 @@
         <p class="hint" id="tHint">معلم‌ها رو مدیر آموزشگاه اضافه می‌کنه؛ نام کاربری و رمز رو از مدیر بگیر.</p>
         <div class="stk"><p class="msg" id="tMsg" role="alert"></p>
         <button class="btn" id="tGo" type="submit">ورود</button>
-        <button class="link" id="tSwap" type="button" hidden>اولین راه‌اندازی؟ ساخت حساب مدیر</button></div>
+        <button class="link" id="tSwap" type="button">برگشت به ورود</button></div>
       </form>
     </div>
   </dialog>
