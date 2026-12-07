@@ -33,6 +33,7 @@ function migrate(PDO $d): void {
   create_schema($d);
   if (!$d->query("SELECT 1 FROM pragma_table_info('classes') WHERE name='teacher_id'")->fetch()) $d->exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
   migrate_v3($d);
+  if (!$d->query("SELECT 1 FROM pragma_table_info('sessions') WHERE name='real_id'")->fetch()) $d->exec('ALTER TABLE sessions ADD COLUMN real_id INTEGER NOT NULL DEFAULT 0');
 }
 
 function users_ddl(string $name): string {
@@ -122,7 +123,7 @@ function create_schema(PDO $d): void {
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, per_day INTEGER NOT NULL DEFAULT 3, last INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS sessions(
     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    class_id INTEGER, expires INTEGER NOT NULL);
+    class_id INTEGER, expires INTEGER NOT NULL, real_id INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS attempts(k TEXT NOT NULL, ts INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS att_k ON attempts(k, ts);
   CREATE TABLE IF NOT EXISTS packs(
@@ -245,7 +246,7 @@ function current_user(): ?array {
   $t = $_COOKIE['cy_s'] ?? '';
   if (!is_string($t) || !preg_match('/^[a-f0-9]{64}$/', $t)) return null;
   $h = hash('sha256', $t); $d = db();
-  $s = $d->prepare('SELECT u.*, s.class_id AS sess_class FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?');
+  $s = $d->prepare('SELECT u.*, s.class_id AS sess_class, s.real_id AS real_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?');
   $s->execute([$h, time()]);
   $u = $s->fetch();
   if (!$u) return null;

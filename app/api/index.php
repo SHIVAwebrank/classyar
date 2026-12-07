@@ -12,6 +12,7 @@ try {
     case 'directory':        if ($method !== 'GET') fail('روش نامعتبر.', 405); do_directory(); break;
     case 'register_student': post_only(); do_register_student(); break;
     case 'request_join':     post_only(); do_request_join(require_user()); break;
+    case 'login':            post_only(); do_login(); break;
     case 'login_student':    post_only(); do_login_student(); break;
     case 'login_teacher':    post_only(); do_login_teacher(); break;
     case 'register_admin':   post_only(); do_register_admin(); break;
@@ -142,6 +143,21 @@ function do_login_student(): void {
   clear_attempts($key); start_session((int)$u['id']); out(['ok' => true]);
 }
 
+/** یه ورود برای همه: اول معلم/مدیر، بعد دانش‌آموز. */
+function do_login(): void {
+  $b = body(); $ip = client_ip(); $login = mb_strtolower(str($b['user'] ?? '', 30)); $pass = (string)($b['pass'] ?? '');
+  $key = "lg|$ip|$login"; throttle($key); $d = db();
+  $s = $d->prepare("SELECT * FROM users WHERE role IN ('teacher','admin') AND login = ? ORDER BY role LIMIT 1"); $s->execute([$login]); $u = $s->fetch();
+  if ($u && password_verify($pass, $u['pass_hash'])) { clear_attempts($key); start_session((int)$u['id']); out(['ok' => true, 'role' => $u['role']]); }
+  $s = $d->prepare("SELECT * FROM users WHERE role='student' AND login = ?"); $s->execute([$login]); $u = $s->fetch();
+  if (!$u || !password_verify($pass, $u['pass_hash'])) { note_attempt($key); fail('نام کاربری یا رمز درست نیست.', 401); }
+  if ($u['status'] === 'pending') {
+    $n = $d->prepare('SELECT COUNT(*) FROM join_requests WHERE user_id = ?'); $n->execute([$u['id']]);
+    fail((int)$n->fetchColumn() > 0 ? 'درخواستت هنوز تأیید نشده. وقتی معلم تأیید کنه می‌تونی وارد بشی.' : 'درخواستت رد شده. دوباره ثبت‌نام کن یا با معلمت حرف بزن.', 403);
+  }
+  clear_attempts($key); start_session((int)$u['id']); out(['ok' => true, 'role' => 'student']);
+}
+
 function do_login_teacher(): void {
   $b = body(); $ip = client_ip(); $login = strtolower(str($b['user'] ?? '', 30)); $pass = (string)($b['pass'] ?? '');
   $key = "lt|$ip|$login"; throttle($key);
@@ -200,7 +216,9 @@ function do_change_password(array $u): void {
 
 /* ---------- وضعیت (state) ---------- */
 function state(array $u): array {
-  $r = state_inner($u); $r['notice'] = site_notice(); return $r;
+  $r = state_inner($u); $r['notice'] = site_notice();
+  if (!empty($u['real_id'])) { $r['helps'] = []; $r['me']['as'] = true; }
+  return $r;
 }
 function state_inner(array $u): array {
   $d = db(); $T = $u['role'] === 'teacher'; $uid = (int)$u['id'];
@@ -349,6 +367,16 @@ function drop_orphan_pending(int $uid): void {
 function global_act(array $u, array $b, string $t): bool {
   $d = db(); $uid = (int)$u['id'];
   switch ($t) {
+    case 'admin.as': {
+      need_admin($u); $t = $d->prepare("SELECT id FROM users WHERE id = ? AND role = 'teacher'"); $t->execute([(int)($b['id'] ?? 0)]); if (!$t->fetchColumn()) fail('این معلم پیدا نشد.', 404);
+      $d->prepare('UPDATE sessions SET real_id = user_id, user_id = ?, class_id = NULL WHERE token_hash = ?')->execute([(int)$b['id'], hash('sha256', (string)($_COOKIE['cy_s'] ?? ''))]);
+      return true;
+    }
+    case 'admin.back': {
+      if (empty($u['real_id'])) fail('الان به‌جای کسی کار نمی‌کنی.', 400);
+      $d->prepare('UPDATE sessions SET user_id = real_id, real_id = 0, class_id = NULL WHERE token_hash = ?')->execute([hash('sha256', (string)($_COOKIE['cy_s'] ?? ''))]);
+      return true;
+    }
     case 'site.notice': {
       need_admin($u); $text = str($b['text'] ?? '', 300); $kind = ($b['kind'] ?? '') === 'close' ? 'close' : 'info';
       site_notice_set($text, $kind);
