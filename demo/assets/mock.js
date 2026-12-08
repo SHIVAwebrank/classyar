@@ -1,6 +1,6 @@
 /* بک‌اند نمونه: همه‌چیز فقط تو مرورگر خود بازدیدکننده ذخیره می‌شه (localStorage). */
 (function () {
-  var KEY = "cy-demo-v5", now = function () { return Math.floor(Date.now() / 1000); };
+  var KEY = "cy-demo-v6", now = function () { return Math.floor(Date.now() / 1000); };
   function seed() {
     var t = now();
     var c1 = { id: 1, tid: 1, name: "ریاضی دهم", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null,
@@ -15,8 +15,8 @@
       packs: [{ id: 3, ts: t - 9000, title: "آرایه‌های ادبی: مرور", items: [{ type: "pdf", label: "جزوه‌ی خلاصه", mb: 0.03, url: "sample.pdf" }] }], notes: [], qs: [], helps: [] };
     return { seq: 100, meId: 0, cur: 0,
       U: { 1: { id: 1, role: "teacher", login: "rezaei", display: "خانم رضایی", email: "", phone: "", status: "active" }, 2: { id: 2, role: "teacher", login: "karimi", display: "آقای کریمی", email: "", phone: "", status: "active" },
-        3: { id: 3, role: "admin", login: "boss", display: "مدیر آموزشگاه", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" }, 11: { id: 11, role: "student", login: "amir", display: "امیر محمدی", email: "", phone: "", status: "active" }, 12: { id: 12, role: "student", login: "negar", display: "نگار کاظمی", email: "", phone: "", status: "active" } },
-      C: { 1: c1, 2: c2 }, mem: { 10: [1, 2], 11: [1], 12: [1] }, reqs: [] };
+        13: { id: 13, role: "student", login: "aliradm", display: "علی رادمنش", email: "", phone: "", status: "pending" }, 3: { id: 3, role: "admin", login: "boss", display: "مدیر آموزشگاه", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" }, 11: { id: 11, role: "student", login: "amir", display: "امیر محمدی", email: "", phone: "", status: "active" }, 12: { id: 12, role: "student", login: "negar", display: "نگار کاظمی", email: "", phone: "", status: "active" } },
+      C: { 1: c1, 2: c2 }, mem: { 10: [1, 2], 11: [1], 12: [1] }, reqs: [{ id: 90, uid: 13, cid: 1, ts: t - 1800 }] };
   }
   var D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!D || !D.C) D = seed();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
@@ -41,7 +41,7 @@
   }
   function view() {
     var r = view0(); r.notice = D.notice || null; if (D.real && r.me) { r.me.as = true; r.helps = []; }
-    if (r.me && r.me.role === "admin") { r.feed = feed(); r.stats = { teachers: r.teachers.length, students: r.students.length }; }
+    if (r.me && r.me.role === "admin") { r.reqs = (D.reqs || []).map(function (q) { var c = D.C[q.cid] || {}; var t = D.U[c.tid] || {}; var u = D.U[q.uid] || {}; return { id: q.id, ts: q.ts || Date.now() / 1000, class: c.name || "", teacher: t.display || "", name: u.display || u.login, login: u.login, phone: u.phone || "" }; }); r.feed = feed(); r.stats = { teachers: r.teachers.length, students: r.students.length }; }
     return r;
   }
   function view0() {
@@ -145,7 +145,7 @@
     if (a === "login_student") {
       var nk2 = String(b.nick || "").toLowerCase(), s = Object.keys(D.U).map(function (i) { return D.U[i]; }).filter(function (x) { return x.role === "student" && x.login === nk2; })[0];
       if (!s) return reply({ error: "نام کاربری یا رمز درست نیست. (تو نمونه، دانش‌آموز تأییدشده: sara، رمز: هر چیزی)" }, 401);
-      if (s.status === "pending") return reply({ error: "درخواستت هنوز تأیید نشده. وقتی معلم تأیید کنه می‌تونی وارد بشی. (تو نمونه: با دکمه‌ی «دیدن به‌عنوان معلم» تأییدش کن.)" }, 403);
+      if (s.status === "pending") return reply({ error: "درخواستت هنوز تأیید نشده. وقتی معلم یا مدیر تأیید کنه می‌تونی وارد بشی. (تو نمونه: با دکمه‌ی «دیدن به‌عنوان معلم» تأییدش کن.)" }, 403);
       D.meId = s.id; D.cur = 0; save(); return reply({ ok: true });
     }
     if (a === "register_admin") return reply({ error: "مدیر قبلاً ساخته شده." }, 403);
@@ -157,7 +157,7 @@
     if (a === "create_class") { var cid = ++D.seq; D.C[cid] = { id: cid, tid: u.id, name: String(b.name || "کلاس جدید"), notice: "", closed: null, packs: [], notes: [], qs: [], helps: [] }; D.cur = cid; save(); return reply({ ok: true, class_id: cid }); }
     if (a === "act") {
       if (ROLE.admin.test(b.type) && role !== "admin") return reply({ error: "این کار فقط برای مدیره." }, 403);
-      if (ROLE.teacher.test(b.type) && role !== "teacher") return reply({ error: "این کار فقط برای معلمه." }, 403);
+      if (ROLE.teacher.test(b.type) && role !== "teacher" && !(role === "admin" && /^request\./.test(b.type))) return reply({ error: "این کار فقط برای معلمه." }, 403);
       if (!/^(profile|teacher\.|user\.|request\.|site\.|admin\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
       try { (A[b.type] || function () { throw new Error("نامعتبر."); })(b, role === "teacher"); } catch (e) { return reply({ error: e.message }, 400); }
       save(); return reply({ ok: true });

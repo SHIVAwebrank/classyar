@@ -187,7 +187,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 15;
+  var VER = 16;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -427,22 +427,22 @@
   }
   function homeS(p) {
     pushBanner(p);
-    var h = el("section", "card hd"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "hint", "الان تو کلاس «" + S.cls.name + "» هستی" + (S.cls.teacher ? " (معلم: " + S.cls.teacher + ")" : "") + "." + ((S.classes || []).length > 1 ? " تو " + fa(S.classes.length) + " کلاس عضوی؛ از بالا کلاس رو عوض کن." : ""))); if ((S.classes || []).length < 2) h.appendChild(btn("افزودن کلاس با کد", "ghost", classDialog)); p.appendChild(h);
+    var h = el("section", "card hd"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "hint", "الان تو کلاس «" + S.cls.name + "» هستی" + (S.cls.teacher ? " (معلم: " + S.cls.teacher + ")" : "") + "." + ((S.classes || []).length > 1 ? " تو " + fa(S.classes.length) + " تا کلاس هستی. از بالا عوضش کن." : ""))); if ((S.classes || []).length < 2) h.appendChild(btn("افزودن کلاس با کد", "ghost", classDialog)); p.appendChild(h);
     if (S.cls.notice) { var n = el("div", "note info"); n.appendChild(el("b", "", "اطلاعیه‌ی معلم: ")); n.append(S.cls.notice); p.appendChild(n); }
     closedCard(p);
     var todo = (S.assigns || []).filter(function (a) { return !a.mine || a.mine.status === "redo"; }).length;
     tiles(p, [
       { t: "تکلیف‌ها", s: todo ? fa(todo) + " تا باید انجام بدی" : "همه انجام شده", n: todo, ic: "check", go: function () { go("work"); } },
       { t: "درس‌ها و جزوه‌ها", s: S.packs.length ? fa(S.packs.length) + " درس" : "هنوز درسی نیست", ic: "book", go: function () { go("packs"); } },
-      { t: "سوال بپرس", s: "نوشته، عکس یا صدا", ic: "q", go: function () { goOpen("qa"); } },
-      { t: "کمک محرمانه", s: "فقط معلم می‌بینه", ic: "help", go: function () { go("qa"); } }
+      { t: "سوال بپرس", s: "نوشته، عکس یا صدا", ic: "q", go: function () { goOpen("qa"); } }
     ]);
+    var hb = el("p", "hint helplink"); hb.appendChild(btn("چیزی داری که فقط به معلم بگی؟ کمک خصوصی", "ghost", function () { go("qa"); })); p.appendChild(hb);
     if ((S.requests || []).length) { var rq = el("section", "card wait-card"); rq.appendChild(el("h2", "", "درخواست کلاس منتظر تأییده")); S.requests.forEach(function (r) { rq.appendChild(el("p", "hint", "«" + r.class + "» — معلم: " + (r.teacher || "—"))); }); p.appendChild(rq); }
     var cw = counts().wait;
     if (cw.all) {
-      var wc = el("section", "card wait-card"); wc.appendChild(el("h2", "", fa(cw.all) + " مورد منتظر تأیید معلمه"));
+      var wc = el("section", "card wait-card"); wc.appendChild(el("h2", "", fa(cw.all) + " مورد منتظر معلمه"));
       var parts = []; if (cw.qs) parts.push(fa(cw.qs) + " سوال"); if (cw.as) parts.push(fa(cw.as) + " جواب"); if (cw.notes) parts.push(fa(cw.notes) + " جزوه");
-      wc.appendChild(el("p", "hint", parts.join("، ") + " از طرف تو ثبت شده. بعد از تأیید معلم برای همه دیده می‌شه و تا اون موقع فقط خودت می‌بینی."));
+      wc.appendChild(el("p", "hint", parts.join("، ") + " از تو. تا معلم نبینه، فقط خودت می‌بینی."));
       var wr = el("div", "acts"); if (cw.qa) wr.appendChild(btn("دیدن سوال‌هام", "", function () { go("qa"); })); if (cw.notes) wr.appendChild(btn("دیدن جزوه‌هام", "ghost", function () { go("notes"); })); wc.appendChild(wr); p.appendChild(wc);
     }
     var last = S.packs[0]; if (last) { var c = el("section", "card"); c.appendChild(el("h2", "", "آخرین درس")); c.appendChild(el("h3", "", last.title)); c.appendChild(el("p", "hint", ago(last.ts))); var g = el("div"); g.style.cssText = "display:grid;gap:8px;margin-top:10px"; packItems(last, g); c.appendChild(g); p.appendChild(c); }
@@ -514,7 +514,7 @@
 
   /* درس‌ها */
   VIEWS.packs = function (p) {
-    head(p, "درس‌ها", T() ? "جزوه و صوت سبک رو با لینک بذار. ویدیو همون‌جا که هست می‌مونه و فقط لینکش رو می‌ذاری." : "جزوه و صوت سبک هر درس. ویدیو تو پلتفرم کلاس هست.");
+    head(p, "درس‌ها", T() ? "جزوه و صوت سبک رو با لینک بذار. ویدیو همون‌جا که هست می‌مونه و فقط لینکش رو می‌ذاری." : "جزوه و صوت درس‌ها. ویدیوها تو کلاس آنلاین هست.");
     if (T()) {
       var d = el("details", "nw"); d.appendChild(el("summary", "", "درس جدید"));
       var f = el("form", "form"); f.noValidate = true; var ti = inp("text", 80), pu = inp("url", 400, "https://..."), pm = inp("text", 6, "مثلاً ۱.۵"), au = inp("url", 400, "https://..."), am = inp("text", 6, "مثلاً ۸"), vu = inp("url", 400, "https://...");
@@ -551,7 +551,7 @@
 
   /* جزوه‌ها */
   VIEWS.notes = function (p) {
-    head(p, "جزوه‌ها", "جزوه‌های معلم و جزوه‌هایی که بچه‌ها پیشنهاد می‌دن. جزوه‌ی پیشنهادی اول معلم تأیید می‌کنه.");
+    head(p, "جزوه‌ها", "جزوه‌های معلم و پیشنهاد بچه‌ها. اول معلم می‌بینه.");
     var d = el("details", "nw"); d.appendChild(el("summary", "", T() ? "گذاشتن جزوه" : "پیشنهاد جزوه"));
     var f = el("form", "form"); f.noValidate = true; var ti = inp("text", 80), tx = el("textarea"); tx.maxLength = 300; tx.style.minHeight = "60px"; var lk = inp("url", 400, "https://..."); lk.dir = "ltr"; var sb = btn(T() ? "گذاشتن جزوه" : "فرستادن برای معلم", "", null); sb.type = "submit";
     f.append(field("اسم جزوه", ti), field("چند کلمه درباره‌ش", tx, 1), field("لینک جزوه (جایی که فایل هست)", lk, 1), sb);
@@ -572,7 +572,7 @@
 
   /* سوال و جواب */
   VIEWS.qa = function (p) {
-    head(p, T() ? "سوال‌ها" : "سوال و جواب", T() ? "سوال‌ها و جواب‌های بچه‌ها اول به تو می‌رسه. تأیید کن تا برای همه دیده بشه." : "سوالت رو با نوشته، عکس یا صدا بپرس. بعد از تأیید معلم برای همه دیده می‌شه.");
+    head(p, T() ? "سوال‌ها" : "سوال و جواب", T() ? "سوال‌ها و جواب‌های بچه‌ها اول به تو می‌رسه. تأیید کن تا برای همه دیده بشه." : "سوالت رو بنویس، عکس بذار یا صدا بفرست. معلم جواب می‌ده.");
     var af = el("div", "askfor"); var al = el("span"); al.appendChild(el("small", "hint", T() ? "سوال‌های این کلاس:" : "سوالت برای این کلاسه:")); al.appendChild(el("b", "", "«" + S.cls.name + "»" + (!T() && S.cls.teacher ? " — معلم: " + S.cls.teacher : ""))); af.appendChild(al);
     if ((S.classes || []).length > 1) af.appendChild(btn("عوض کردن کلاس", "ghost", classDialog)); p.appendChild(af);
     var d = el("details", "nw"); d.appendChild(el("summary", "", "سوال جدید"));
@@ -645,7 +645,7 @@
         k.appendChild(btn("حذف تکلیف", "ghost", function () { if (confirm("تکلیف و کارهای فرستاده‌شده پاک بشه؟")) act({ type: "assignment.delete", id: a.id }, "حذف شد."); })); p.appendChild(k);
       }); return;
     }
-    head(p, "تکلیف", "تکلیف‌های معلم رو اینجا می‌بینی. کارت رو بنویس یا عکسش رو بذار؛ معلم نگاه می‌کنه و درست یا غلط بودنش رو می‌گه.");
+    head(p, "تکلیف", "تکلیف‌ها رو اینجا انجام بده. بنویس یا عکس بذار؛ معلم نگاه می‌کنه.");
     if (!list.length) { p.appendChild(el("div", "empty", "فعلاً تکلیفی نیست.")); return; }
     list.forEach(function (a) {
       var k = el("article", "item"); k.appendChild(el("h3", "", a.title)); if (a.text) k.appendChild(el("p", "", a.text));
@@ -674,7 +674,7 @@
         p.appendChild(c);
       }); return;
     }
-    head(p, "درخواست کمک", "فقط معلم می‌بینه. اسم و شماره لازم نیست. تصمیم با معلمه و سایت پول نگه نمی‌داره.");
+    head(p, "کمک خصوصی", "فقط معلم می‌بینه. اسم و شماره لازم نیست. معلم تصمیم می‌گیره؛ سایت پول نگه نمی‌داره.");
     var c = el("section", "card"), f = el("form", "form"); f.noValidate = true; var n = el("select"); Object.keys(NEEDS).forEach(function (k) { var o = el("option", "", NEEDS[k]); o.value = k; n.appendChild(o); });
     var note = el("textarea"); note.maxLength = 400; note.placeholder = "چی لازم داری؟ مثلاً «کتاب درسی یا جزوه» یا «دیتا برای کلاس آنلاین»"; var ct = inp("text", 60); var sb = btn("ارسال به معلم", "", null); sb.type = "submit";
     f.append(field("نوع کمک", n), field("توضیح کوتاه", note), field("اگه می‌خوای جوابتو بگیری، راه تماس", ct, 1), sb);
@@ -724,6 +724,14 @@
   }
   VIEWS.ahome = function (p) {
     var h = el("section", "card hd"); h.appendChild(el("h2", "", "سلام " + S.me.name)); h.appendChild(el("p", "hint", fa(S.teachers.length) + " معلم · " + fa(S.students.length) + " دانش‌آموز")); p.appendChild(h);
+    var wr = S.reqs || [];
+    if (wr.length) {
+      var ws = el("section", "card wait-card"); ws.id = "reqBox"; ws.appendChild(el("h2", "", fa(wr.length) + " دانش‌آموز منتظر تأییده")); ws.appendChild(el("p", "hint", "خود معلم هم می‌تونه تأیید کنه؛ تو هم می‌تونی همین‌جا تأیید یا رد کنی."));
+      wr.forEach(function (r) {
+        var row = el("div", "item"); var l = el("div"); l.appendChild(el("b", "", r.name)); l.appendChild(el("div", "hint", "نام کاربری: " + r.login + " · «" + r.class + "»" + (r.teacher ? " · معلم " + r.teacher : "") + (r.phone ? " · " + r.phone : "") + " · " + ago(r.ts))); row.appendChild(l);
+        var ac = el("div", "acts"); ac.append(btn("تأیید", "", function () { act({ type: "request.approve", id: r.id }, "تأیید شد؛ حالا می‌تونه وارد بشه."); }), btn("رد", "danger", function () { ask("درخواست «" + r.name + "» رد بشه؟", "رد کن").then(function (y) { if (y) act({ type: "request.reject", id: r.id }, "رد شد."); }); })); row.appendChild(ac); ws.appendChild(row);
+      }); p.appendChild(ws);
+    }
     tiles(p, [
       { t: "معلم جدید", s: "نام کاربری و رمز می‌سازی", ic: "users", k: "pri", go: function () { goOpen("teachers"); } },
       { t: "دانش‌آموز جدید", s: "یا بچه‌ها خودشون ثبت‌نام کنن", ic: "users", k: "pri", go: function () { goOpen("astudents"); } },
