@@ -138,7 +138,7 @@ function do_login_student(): void {
   if (!$u || !password_verify($pass, $u['pass_hash'])) { note_attempt($key); fail('نام کاربری یا رمز درست نیست.', 401); }
   if ($u['status'] === 'pending') {
     $n = $d->prepare('SELECT COUNT(*) FROM join_requests WHERE user_id = ?'); $n->execute([$u['id']]);
-    fail((int)$n->fetchColumn() > 0 ? 'درخواستت هنوز تأیید نشده. وقتی معلم تأیید کنه می‌تونی وارد بشی.' : 'درخواستت رد شده. دوباره درخواست بده یا با معلم حرف بزن.', 403);
+    fail((int)$n->fetchColumn() > 0 ? 'درخواستت هنوز تأیید نشده. وقتی معلم یا مدیر تأیید کنه می‌تونی وارد بشی.' : 'درخواستت رد شده. دوباره درخواست بده یا با معلم حرف بزن.', 403);
   }
   clear_attempts($key); start_session((int)$u['id']); out(['ok' => true]);
 }
@@ -153,7 +153,7 @@ function do_login(): void {
   if (!$u || !password_verify($pass, $u['pass_hash'])) { note_attempt($key); fail('نام کاربری یا رمز درست نیست.', 401); }
   if ($u['status'] === 'pending') {
     $n = $d->prepare('SELECT COUNT(*) FROM join_requests WHERE user_id = ?'); $n->execute([$u['id']]);
-    fail((int)$n->fetchColumn() > 0 ? 'درخواستت هنوز تأیید نشده. وقتی معلم تأیید کنه می‌تونی وارد بشی.' : 'درخواستت رد شده. دوباره ثبت‌نام کن یا با معلمت حرف بزن.', 403);
+    fail((int)$n->fetchColumn() > 0 ? 'درخواستت هنوز تأیید نشده. وقتی معلم یا مدیر تأیید کنه می‌تونی وارد بشی.' : 'درخواستت رد شده. دوباره ثبت‌نام کن یا با معلمت حرف بزن.', 403);
   }
   clear_attempts($key); start_session((int)$u['id']); out(['ok' => true, 'role' => 'student']);
 }
@@ -333,8 +333,10 @@ function state_admin(array $u, array $me): array {
     $c = $d->prepare('SELECT c.name FROM memberships m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ? ORDER BY c.id'); $c->execute([$x['id']]);
     $students[] = ['id' => (int)$x['id'], 'login' => $x['login'], 'name' => $x['display'], 'phone' => $x['phone'], 'email' => $x['email'], 'status' => $x['status'], 'classes' => array_column($c->fetchAll(), 'name')];
   }
+  $reqs = [];
+  foreach ($d->query("SELECT r.id, r.ts, c.name AS cname, t.display AS tname, u.display, u.login, u.phone FROM join_requests r JOIN classes c ON c.id = r.class_id JOIN users u ON u.id = r.user_id LEFT JOIN users t ON t.id = c.teacher_id ORDER BY r.ts")->fetchAll() as $r) $reqs[] = ['id' => (int)$r['id'], 'ts' => (int)$r['ts'], 'class' => $r['cname'], 'teacher' => (string)$r['tname'], 'name' => $r['display'], 'login' => $r['login'], 'phone' => $r['phone']];
   $cl = $d->query("SELECT c.id, c.name, u.display AS t FROM classes c LEFT JOIN users u ON u.id = c.teacher_id WHERE c.teacher_id IS NOT NULL ORDER BY u.display, c.name")->fetchAll();
-  return ['me' => $me, 'classes' => [], 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'teachers' => $teachers, 'students' => $students, 'feed' => admin_feed(), 'stats' => ['teachers' => count($teachers), 'students' => count($students)], 'all_classes' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'teacher' => (string)$x['t']], $cl)];
+  return ['me' => $me, 'reqs' => $reqs, 'classes' => [], 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'teachers' => $teachers, 'students' => $students, 'feed' => admin_feed(), 'stats' => ['teachers' => count($teachers), 'students' => count($students)], 'all_classes' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'teacher' => (string)$x['t']], $cl)];
 }
 
 function need_admin(array $u): void { if ($u['role'] !== 'admin') fail('این کار فقط برای مدیره.', 403); }
@@ -396,8 +398,10 @@ function global_act(array $u, array $b, string $t): bool {
       return true;
     }
     case 'request.approve': case 'request.reject': {
-      need_teacher($u);
-      $q = $d->prepare('SELECT r.*, c.name AS cname FROM join_requests r JOIN classes c ON c.id = r.class_id WHERE r.id = ? AND c.teacher_id = ?'); $q->execute([(int)($b['id'] ?? 0), $uid]); $r = $q->fetch();
+      if ($u['role'] !== 'admin') need_teacher($u);
+      if ($u['role'] === 'admin') { $q = $d->prepare('SELECT r.*, c.name AS cname FROM join_requests r JOIN classes c ON c.id = r.class_id WHERE r.id = ?'); $q->execute([(int)($b['id'] ?? 0)]); }
+      else { $q = $d->prepare('SELECT r.*, c.name AS cname FROM join_requests r JOIN classes c ON c.id = r.class_id WHERE r.id = ? AND c.teacher_id = ?'); $q->execute([(int)($b['id'] ?? 0), $uid]); }
+      $r = $q->fetch();
       if (!$r) fail('این درخواست پیدا نشد.', 404);
       $su = (int)$r['user_id'];
       if ($t === 'request.approve') {
@@ -405,7 +409,7 @@ function global_act(array $u, array $b, string $t): bool {
         $d->prepare("UPDATE users SET status='active' WHERE id = ?")->execute([$su]);
         $d->prepare('DELETE FROM join_requests WHERE id = ?')->execute([$r['id']]); $d->commit();
         $lg = $d->prepare('SELECT login FROM users WHERE id = ?'); $lg->execute([$su]);
-        notify_user($su, 'درخواستت تأیید شد', 'معلم درخواستت رو برای «' . $r['cname'] . '» تأیید کرد. با نام کاربری «' . $lg->fetchColumn() . '» و رمزی که گذاشتی وارد شو.');
+        notify_user($su, 'درخواستت تأیید شد', 'درخواستت برای «' . $r['cname'] . '» تأیید شد. با نام کاربری «' . $lg->fetchColumn() . '» و رمزی که گذاشتی وارد شو.');
       } else {
         notify_user($su, 'درخواستت رد شد', 'درخواستت برای «' . $r['cname'] . '» رد شد. اگه اشتباهی بوده با معلم حرف بزن.');
         $d->prepare('DELETE FROM join_requests WHERE id = ?')->execute([$r['id']]); drop_orphan_pending($su);
