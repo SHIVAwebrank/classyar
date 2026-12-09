@@ -76,12 +76,12 @@ function do_reserve(): void {
   $cid = (int)($b['course_id'] ?? 0); $c = null;
   if ($cid) { $s = $d->prepare('SELECT * FROM courses WHERE id = ? AND open = 1'); $s->execute([$cid]); $c = $s->fetch(); if (!$c) fail('ثبت‌نام این دوره بسته شده یا پیدا نشد.', 404); }
   $name = str($b['name'] ?? '', 40, 2); $family = str($b['family'] ?? '', 40, 2); $phone = clean_phone((string)($b['phone'] ?? ''));
-  if ($phone === '') fail('شمارهٔ تلفنت رو بنویس تا آموزشگاه بتونه باهات تماس بگیره.');
+  if ($phone === '') fail('شمارهٔ تلفنت رو بنویس تا بتونیم باهات تماس بگیریم.');
   $email = clean_email((string)($b['email'] ?? '')); $msg = str($b['message'] ?? '', 500);
   $m = (string)($b['mode'] ?? ''); $mode = ($c && $c['kind'] !== 'both') ? (string)$c['kind'] : $m;
   if (!in_array($mode, ['in', 'online'], true)) fail('نوع کلاس رو انتخاب کن: حضوری یا آنلاین.');
   $x = $d->prepare("SELECT 1 FROM reservations WHERE course_id = ? AND phone = ? AND status <> 'cancelled'"); $x->execute([$cid, $phone]);
-  if ($x->fetchColumn()) fail('با این شماره قبلاً ثبت‌نام کردی. آموزشگاه باهات تماس می‌گیره.', 409);
+  if ($x->fetchColumn()) fail('با این شماره قبلاً ثبت‌نام کردی. باهات تماس می‌گیریم.', 409);
   note_attempt("rsv|$ip");
   $status = ($c && (int)$c['cap'] > 0 && course_held($cid) >= (int)$c['cap']) ? 'wait' : 'new';
   $d->prepare('INSERT INTO reservations(course_id, name, family, email, phone, message, mode, status, ts) VALUES(?,?,?,?,?,?,?,?,?)')->execute([$cid, $name, $family, $email, $phone, $msg, $mode, $status, time()]);
@@ -432,7 +432,7 @@ function global_act(array $u, array $b, string $t): bool {
     case 'site.notice': {
       need_admin($u); $text = str($b['text'] ?? '', 300); $kind = ($b['kind'] ?? '') === 'close' ? 'close' : 'info';
       site_notice_set($text, $kind);
-      if ($text !== '') foreach ($d->query("SELECT id FROM users WHERE role IN ('teacher','student') AND status = 'active' LIMIT 1500")->fetchAll() as $r) notify_user((int)$r['id'], $kind === 'close' ? 'اطلاعیهٔ تعطیلی' : 'اطلاعیه‌ی آموزشگاه', $text);
+      if ($text !== '') foreach ($d->query("SELECT id FROM users WHERE role IN ('teacher','student') AND status = 'active' LIMIT 1500")->fetchAll() as $r) notify_user((int)$r['id'], $kind === 'close' ? 'اطلاعیهٔ تعطیلی' : 'اطلاعیه‌ی کلاس', $text);
       return true;
     }
     case 'push.test': {
