@@ -40,7 +40,24 @@
     if (cl.length) b.appendChild(el("small", "", "امروز تعطیله: " + cl.map(function (c) { return c.name + " (" + c.teacher + ")"; }).join("، ")));
     b.hidden = false;
   }
-  function loadDir() { return api("directory").then(function (j) { DIR = j.teachers || []; needsAdmin = !!j.needs_admin; paintNotice(j); fillTeachers(); paintTeacher(); }, function () {}); }
+  var CRS = [], KIND = { "in": "حضوری", online: "آنلاین", both: "حضوری یا آنلاین" }, rsvPre = (new URLSearchParams(location.search).get("r") || "");
+  function paintCourses() {}
+  window.cyView = function (v) { var L = document.getElementById("landing"); L.dataset.view = v === "about" ? "about" : "reg"; window.scrollTo(0, 0); try { history.replaceState(null, "", v === "about" ? "#about" : location.pathname + location.search); } catch (e) {} };
+  function wireReg() {
+    var md = $("#menuDlg"); $("#menuBtn").onclick = function () { md.showModal(); }; md.addEventListener("click", function (e) { if (e.target === md) md.close(); });
+    $("#rDoneBtn").onclick = function () { $("#rDone").hidden = true; $("#rsvFields").hidden = false; $("#rGo").disabled = false; };
+    $("#fRsv").onsubmit = function (ev) {
+      ev.preventDefault(); var nm = $("#rName").value.trim(), fm = $("#rFamily").value.trim(), ph = $("#rPhone").value.trim();
+      if (nm.length < 2) return setMsg("#rMsg", "اسمت رو بنویس.", 1); if (fm.length < 2) return setMsg("#rMsg", "نام خانوادگیت رو بنویس.", 1); if (ph.length < 10) return setMsg("#rMsg", "شمارهٔ تلفنت رو کامل بنویس.", 1); if (!$("#rMode").value) return setMsg("#rMsg", "نوع کلاس رو انتخاب کن: حضوری یا آنلاین.", 1);
+      var btn = $("#rGo"), label = btn.textContent; busy(btn, true, label); setMsg("#rMsg", "");
+      api("reserve", { course_id: 0, name: nm, family: fm, phone: ph, email: $("#rEmail").value.trim(), message: $("#rMsg2").value.trim(), mode: $("#rMode").value, website: $("#rWeb").value }).then(function (j) {
+        busy(btn, false, label); $("#rsvFields").hidden = true; $("#rDone").hidden = false; $("#rDoneTitle").textContent = j.status === "wait" ? "تو لیست انتظار هستی" : "ثبت‌نامت انجام شد";
+        $("#rDoneText").textContent = j.status === "wait" ? "ظرفیت «" + j.title + "» پر شده. اسمت تو لیست انتظار ثبت شد و اگه جا باز بشه آموزشگاه باهات تماس می‌گیره." : nm + " عزیز، ثبت‌نامت" + (j.title ? " برای «" + j.title + "»" : "") + " ثبت شد. آموزشگاه به‌زودی با همین شماره باهات تماس می‌گیره.";
+        ["#rName", "#rFamily", "#rPhone", "#rEmail", "#rMsg2"].forEach(function (i) { $(i).value = ""; }); $("#rMode").value = ""; loadDir();
+      }, function (e) { busy(btn, false, label); setMsg("#rMsg", e.message, 1); });
+    };
+  }
+  function loadDir() { return api("directory").then(function (j) { DIR = j.teachers || []; needsAdmin = !!j.needs_admin; CRS = j.courses || []; paintNotice(j); fillTeachers(); paintTeacher(); paintCourses(); }, function () {}); }
   function fillSel(tSel, cSel, keep) {
     var tv = tSel.value; tSel.textContent = ""; var o0 = el("option", "", DIR && DIR.length ? "معلم رو انتخاب کن" : "هنوز معلمی ثبت نشده"); o0.value = ""; tSel.appendChild(o0);
     (DIR || []).forEach(function (x) { var o = el("option", "", x.name); o.value = x.teacher_id; tSel.appendChild(o); }); if (tv) tSel.value = tv; fillCls(tSel, cSel);
@@ -55,7 +72,7 @@
     $("#boot").hidden = true; $("#app").hidden = true; $("#landing").hidden = false;
     loadDir(); sMode = "login"; tMode = "login"; paintStudent(); paintTeacher(); $("#sPass").value = ""; $("#tPass").value = ""; $("#sGo").disabled = false; $("#tGo").disabled = false;
     try { if (!$("#sNick").value) $("#sNick").value = localStorage.getItem("cy-nick") || ""; } catch (e) {}
-    loadDir(); if (new URLSearchParams(location.search).get("c") !== null) cyOpenLogin("register");
+    loadDir(); if (location.hash === "#about") cyView("about"); if (new URLSearchParams(location.search).get("c") !== null) cyOpenLogin("register");
   }
   function showForm(adminSetup) { $("#fStudent").hidden = !!adminSetup; $("#fTeacher").hidden = !adminSetup; }
   function paintStudent() {
@@ -69,6 +86,7 @@
   }
   window.cyOpenLogin = function (mode) { var d = document.getElementById("loginDlg"); sMode = mode === "register" ? "register" : "login"; tMode = "login"; paintStudent(); paintTeacher(); if (d && !d.open) d.showModal(); };
   function wireLanding() {
+    wireReg();
     $("#adminGo").onclick = function () { tMode = "register"; paintTeacher(); };
     $("#sSwap").onclick = function () { sMode = sMode === "login" ? "register" : "login"; paintStudent(); };
     $("#tSwap").onclick = function () { tMode = "login"; paintTeacher(); };
@@ -105,7 +123,7 @@
   var ALIAS = { notes: "packs", help: "qa" };
   function fixView() { if (ALIAS[view]) view = ALIAS[view]; if (!navItems().some(function (x) { return x[0] === view; })) view = navItems()[0][0]; }
   function navItems() {
-    if (A()) return [["ahome", "خانه", "home"], ["teachers", "معلم‌ها", "users"], ["astudents", "دانش‌آموزها", "file"]];
+    if (A()) return [["ahome", "خانه", "home"], ["teachers", "معلم‌ها", "users"], ["astudents", "دانش‌آموزها", "file"], ["courses", "ثبت‌نام‌ها", "book"]];
     var t = T(), n = [["home", "خانه", "home"], ["packs", "درس و جزوه", "book"], ["qa", "سوال و کمک", "q"], ["work", "تکلیف", "check"]];
     if (t) n.push(["students", "بچه‌ها", "users"]); return n;
   }
@@ -187,7 +205,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 16;
+  var VER = 17;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -735,6 +753,7 @@
     tiles(p, [
       { t: "معلم جدید", s: "نام کاربری و رمز می‌سازی", ic: "users", k: "pri", go: function () { goOpen("teachers"); } },
       { t: "دانش‌آموز جدید", s: "یا بچه‌ها خودشون ثبت‌نام کنن", ic: "users", k: "pri", go: function () { goOpen("astudents"); } },
+      { t: "ثبت‌نام‌ها", s: "فرم صفحهٔ اول", ic: "book", n: (S.resvs || []).filter(function (r) { return r.status === "new"; }).length, go: function () { go("courses"); } },
       { t: "اعلان برای همه", s: "تعطیلی و خبر مهم", ic: "q", go: function () { var e = document.getElementById("noticeBox"); if (e) { e.scrollIntoView({ block: "start" }); var t = e.querySelector("textarea"); if (t) t.focus(); } } },
       { t: "چی گذاشته شده؟", s: "فعالیت همه‌ی کلاس‌ها", ic: "file", go: function () { var e = document.getElementById("feedBox"); if (e) e.scrollIntoView({ block: "start" }); } }
     ]);
@@ -787,6 +806,33 @@
       c.appendChild(inl("رمز جدید برای معلم", "رمز جدید (حداقل ۶ حرف)", "text", function (v) { act({ type: "user.reset", id: t.id, pass: v }, "رمز عوض شد."); }));
       var ac = el("div", "acts"); ac.appendChild(btn("حذف معلم", "danger", function () { ask("«" + t.name + "» حذف بشه؟ همه‌ی کلاس‌ها، درس‌ها و سوال‌های این معلم هم پاک می‌شه و برنمی‌گرده.", "حذف کن").then(function (y) { if (y) act({ type: "teacher.remove", id: t.id }, "معلم حذف شد."); }); })); c.appendChild(ac);
       p.appendChild(c);
+    });
+  };
+
+  VIEWS.courses = function (p) {
+    head(p, "ثبت‌نام‌ها", "هر کسی فرم ثبت‌نام صفحهٔ اول رو پر کنه، همین‌جا می‌بینیش و می‌تونی تماس بگیری.");
+    var lk = el("section", "card"); lk.style.cssText = "display:grid;gap:8px"; lk.appendChild(el("h2", "", "لینک ثبت‌نام"));
+    lk.appendChild(el("p", "hint", "این لینک رو تو بایو اینستاگرام، پاسخ خودکار واتساپ یا کانال بذار تا همه به‌جای دایرکت، همین فرم رو پر کنن."));
+    var url = location.origin + location.pathname, ub = el("input", "urlbox"); ub.readOnly = true; ub.value = url; ub.onfocus = function () { ub.select(); }; ub.setAttribute("aria-label", "لینک ثبت‌نام");
+    var cb = btn("کپی لینک", "", function () { function ok() { toast("لینک کپی شد."); } try { navigator.clipboard.writeText(url).then(ok, function () { ub.select(); toast("لینک انتخاب شد؛ کپی کن."); }); } catch (e) { ub.select(); toast("لینک انتخاب شد؛ کپی کن."); } });
+    lk.append(ub, cb); p.appendChild(lk);
+    var courses = S.courses || [], resvs = S.resvs || [], CN = {}; courses.forEach(function (c) { CN[c.id] = c.title; });
+    var SL = { "new": "جدید", confirmed: "تماس گرفته شد", wait: "لیست انتظار", cancelled: "لغو شد" };
+    var rh = el("div", "pagehead sech"); rh.appendChild(el("h2", "", "ثبت‌نام‌ها (" + fa(resvs.length) + ")")); p.appendChild(rh);
+    if (!resvs.length) p.appendChild(el("div", "empty", "هنوز کسی ثبت‌نام نکرده."));
+    resvs.forEach(function (r) {
+      var card = el("article", "item rv-row" + (r.status === "cancelled" ? " off" : "")), t = el("div"); t.appendChild(el("b", "", (r.name + " " + (r.family || "")).trim()));
+      t.appendChild(el("span", "bdg " + (r.status === "confirmed" ? "ok" : r.status === "cancelled" ? "gray" : r.status === "wait" ? "wait" : ""), SL[r.status] || r.status));
+      var ph = el("div", "hint", r.phone + (r.email ? " · " + r.email : "") + " · " + ago(r.ts)); t.appendChild(ph);
+      t.appendChild(el("div", "hint", "کلاس " + (r.mode === "online" ? "آنلاین" : "حضوری") + (r.course_id && CN[r.course_id] ? " · دوره: " + CN[r.course_id] : "")));
+      if (r.message) t.appendChild(el("p", "rv-msg", "«" + r.message + "»"));
+      card.appendChild(t);
+      var a2 = el("div", "acts"), tel = el("a", "btn sm ghost", "تماس"); tel.href = "tel:" + r.phone;
+      var wa = el("a", "btn sm ghost", "واتساپ"); wa.href = "https://wa.me/" + r.phone.replace(/^\+/, "").replace(/^0/, "98"); wa.target = "_blank"; wa.rel = "noopener noreferrer"; a2.append(tel, wa);
+      if (r.status !== "confirmed") a2.appendChild(btn("تماس گرفتم", "", function () { act({ type: "resv.set", id: r.id, status: "confirmed" }, "ثبت شد."); }));
+      if (r.status !== "cancelled") a2.appendChild(btn("لغو", "ghost", function () { act({ type: "resv.set", id: r.id, status: "cancelled" }); }));
+      a2.appendChild(btn("حذف", "danger", function () { ask("ثبت‌نام «" + r.name + "» حذف بشه؟", "حذف کن").then(function (y) { if (y) act({ type: "resv.delete", id: r.id }); }); }));
+      card.appendChild(a2); p.appendChild(card);
     });
   };
   VIEWS.astudents = function (p) {

@@ -1,6 +1,6 @@
 /* بک‌اند نمونه: همه‌چیز فقط تو مرورگر خود بازدیدکننده ذخیره می‌شه (localStorage). */
 (function () {
-  var KEY = "cy-demo-v6", now = function () { return Math.floor(Date.now() / 1000); };
+  var KEY = "cy-demo-v8", now = function () { return Math.floor(Date.now() / 1000); };
   function seed() {
     var t = now();
     var c1 = { id: 1, tid: 1, name: "ریاضی دهم", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null,
@@ -16,11 +16,15 @@
     return { seq: 100, meId: 0, cur: 0,
       U: { 1: { id: 1, role: "teacher", login: "rezaei", display: "خانم رضایی", email: "", phone: "", status: "active" }, 2: { id: 2, role: "teacher", login: "karimi", display: "آقای کریمی", email: "", phone: "", status: "active" },
         13: { id: 13, role: "student", login: "aliradm", display: "علی رادمنش", email: "", phone: "", status: "pending" }, 3: { id: 3, role: "admin", login: "boss", display: "مدیر آموزشگاه", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" }, 11: { id: 11, role: "student", login: "amir", display: "امیر محمدی", email: "", phone: "", status: "active" }, 12: { id: 12, role: "student", login: "negar", display: "نگار کاظمی", email: "", phone: "", status: "active" } },
+      courses: [{ id: 50, title: "کنکور تجربی، ترم بهمن", kind: "both", teacher: "آقای کریمی", info: "شروع ۱۵ دی · شنبه و دوشنبه ۱۶ تا ۱۸", cap: 20, open: 1 }, { id: 51, title: "ریاضی دهم، کلاس تقویتی", kind: "in", teacher: "خانم رضایی", info: "جمعه‌ها ۹ تا ۱۱", cap: 12, open: 1 }],
+      resvs: [{ id: 200, course_id: 50, name: "محمد", family: "حسینی", email: "", phone: "09121234567", message: "", mode: "in", status: "confirmed", ts: t - 86400 }, { id: 201, course_id: 0, name: "نگار", family: "کاظمی", email: "negar@example.com", phone: "09357654321", message: "برای پایهٔ دوازدهم تماس بگیرید، بعدازظهرها در دسترسم.", mode: "in", status: "new", ts: t - 7200 }, { id: 202, course_id: 51, name: "کیان", family: "محمدی", email: "", phone: "09123456780", message: "", mode: "in", status: "new", ts: t - 3000 }],
       C: { 1: c1, 2: c2 }, mem: { 10: [1, 2], 11: [1], 12: [1] }, reqs: [{ id: 90, uid: 13, cid: 1, ts: t - 1800 }] };
   }
   var D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!D || !D.C) D = seed();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
   function reply(o, st) { return Promise.resolve(new Response(JSON.stringify(o), { status: st || 200, headers: { "Content-Type": "application/json" } })); }
+  function held(id) { return (D.resvs || []).filter(function (r) { return r.course_id === id && (r.status === "new" || r.status === "confirmed"); }).length; }
+  function pubCourses() { return (D.courses || []).filter(function (c) { return c.open; }).map(function (c) { return { id: c.id, title: c.title, kind: c.kind, teacher: c.teacher, info: c.info, left: c.cap > 0 ? Math.max(0, c.cap - held(c.id)) : null }; }); }
   function find(a, id) { return a.filter(function (x) { return x.id === id; })[0]; }
   function me() { return D.U[D.meId]; }
   function K() { return D.C[D.cur]; }
@@ -50,7 +54,7 @@
     if (u.role === "admin") {
       var ts = Object.keys(D.U).filter(function (i) { return D.U[i].role === "teacher"; }).map(function (i) { var x = D.U[i]; return { id: x.id, login: x.login, name: x.display, email: x.email, classes: Object.keys(D.C).filter(function (c) { return D.C[c].tid === x.id; }).map(function (c) { var k = D.C[c]; return { id: k.id, name: k.name, n: Object.keys(D.mem).filter(function (m) { return D.mem[m].indexOf(k.id) >= 0; }).length }; }) }; });
       var st = Object.keys(D.U).filter(function (i) { return D.U[i].role === "student"; }).map(function (i) { var x = D.U[i]; return { id: x.id, login: x.login, name: x.display, phone: x.phone, email: x.email, status: x.status, classes: (D.mem[x.id] || []).map(function (c) { return D.C[c].name; }) }; });
-      return { me: ex, classes: [], cls: null, packs: [], notes: [], qs: [], helps: [], teachers: ts, students: st, all_classes: Object.keys(D.C).map(function (c) { return { id: +c, name: D.C[c].name, teacher: tname(D.C[c]) }; }) };
+      return { me: ex, courses: (D.courses || []).map(function (c) { return { id: c.id, title: c.title, kind: c.kind, teacher: c.teacher, info: c.info, cap: c.cap, open: c.open, held: held(c.id) }; }), resvs: (D.resvs || []).slice().reverse(), classes: [], cls: null, packs: [], notes: [], qs: [], helps: [], teachers: ts, students: st, all_classes: Object.keys(D.C).map(function (c) { return { id: +c, name: D.C[c].name, teacher: tname(D.C[c]) }; }) };
     }
     var reqs = T ? D.reqs.filter(function (r) { return ids.indexOf(r.cid) >= 0; }).map(function (r) { var x = D.U[r.uid]; return { id: r.id, ts: r.ts, class_id: r.cid, class: D.C[r.cid].name, name: x.display, login: x.login, phone: x.phone }; })
       : D.reqs.filter(function (r) { return r.uid === u.id; }).map(function (r) { return { class_id: r.cid, ts: r.ts, class: D.C[r.cid].name, teacher: tname(D.C[r.cid]) }; });
@@ -112,19 +116,31 @@
     "profile.set": function (b) { var u = me(); u.email = b.email || ""; u.phone = b.phone || ""; if (b.name) u.display = b.name; if (b.remind != null) u.remind = +b.remind; },
     "request.approve": function (b) { var r = find(D.reqs, b.id); if (!r) throw new Error("پیدا نشد."); D.mem[r.uid] = (D.mem[r.uid] || []).concat([r.cid]); D.U[r.uid].status = "active"; D.reqs = D.reqs.filter(function (x) { return x.id !== b.id; }); },
     "request.reject": function (b) { var r = find(D.reqs, b.id); if (!r) throw new Error("پیدا نشد."); D.reqs = D.reqs.filter(function (x) { return x.id !== b.id; }); var u = D.U[r.uid]; if (u.status === "pending" && !D.reqs.some(function (x) { return x.uid === u.id; })) delete D.U[u.id]; },
+    "course.save": function (b) { if (String(b.title || "").trim().length < 3) throw new Error("یکی از فیلدها کوتاه‌تر از حد لازم است."); D.courses = D.courses || []; var c = b.id ? find(D.courses, b.id) : null; if (!c) { c = { id: ++D.seq, open: 1 }; D.courses.unshift(c); } c.title = b.title; c.kind = b.kind || "in"; c.teacher = b.teacher || ""; c.info = b.info || ""; c.cap = Math.max(0, +b.cap || 0); },
+    "course.open": function (b) { find(D.courses, b.id).open = b.open ? 1 : 0; },
+    "course.delete": function (b) { D.courses = D.courses.filter(function (c) { return c.id !== b.id; }); D.resvs = (D.resvs || []).filter(function (r) { return r.course_id !== b.id; }); },
+    "resv.set": function (b) { find(D.resvs, b.id).status = b.status; }, "resv.delete": function (b) { D.resvs = D.resvs.filter(function (r) { return r.id !== b.id; }); },
     "teacher.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "teacher", login: String(b.user), display: b.display || b.user, email: b.email || "", phone: "", status: "active" }; if (b.class_name) { var c = ++D.seq; D.C[c] = { id: c, tid: id, name: b.class_name, notice: "", closed: null, packs: [], notes: [], qs: [], helps: [] }; } },
     "teacher.addclass": function (b) { var c = ++D.seq; D.C[c] = { id: c, tid: b.id, name: b.name, notice: "", closed: null, packs: [], notes: [], qs: [], helps: [] }; },
     "teacher.remove": function (b) { Object.keys(D.C).forEach(function (c) { if (D.C[c].tid === b.id) { Object.keys(D.mem).forEach(function (m) { D.mem[m] = D.mem[m].filter(function (x) { return x !== +c; }); }); D.reqs = D.reqs.filter(function (r) { return r.cid !== +c; }); delete D.C[c]; } }); delete D.U[b.id]; },
     "user.add": function (b) { var id = ++D.seq; D.U[id] = { id: id, role: "student", login: String(b.nick), display: b.name || b.nick, email: b.email || "", phone: b.phone || "", status: "active" }; D.mem[id] = [b.class_id]; },
     "admin.as": function (b) { if (!D.U[b.id] || D.U[b.id].role !== "teacher") throw new Error("این معلم پیدا نشد."); D.real = D.meId; D.meId = +b.id; D.cur = 0; }, "admin.back": function () { if (!D.real) throw new Error("الان به‌جای کسی کار نمی‌کنی."); D.meId = D.real; D.real = 0; D.cur = 0; }, "site.notice": function (b) { var t = String(b.text || "").trim().slice(0, 300); D.notice = t ? { text: t, kind: b.kind === "close" ? "close" : "info", ts: now() } : null; }, "user.reset": function () {}, "user.delete": function (b) { delete D.U[b.id]; delete D.mem[b.id]; D.reqs = D.reqs.filter(function (r) { return r.uid !== b.id; }); }
   };
-  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.|site\.|admin\.as)/ };
+  var ROLE = { teacher: /^(assignment\.|work\.check|question\.(approve|pin)|answer\.(approve|delete)|note\.approve|pack\.|closed\.|notice\.|class\.|student\.|help\.(reply|toggle)|request\.)/, admin: /^(teacher\.|user\.|site\.|admin\.as|course\.|resv\.)/ };
   var real = window.fetch.bind(window);
   window.fetch = function (url, opt) {
     var m = /api\/index\.php\?a=([a-z_]+)/.exec(String(url)); if (!m) return real(url, opt);
     var a = m[1], b = {}; try { b = JSON.parse((opt && opt.body) || "{}"); } catch (e) {}
     var u = me(), role = u ? u.role : "";
-    if (a === "directory") return reply({ teachers: Object.keys(D.U).filter(function (i) { return D.U[i].role === "teacher"; }).map(function (i) { var x = D.U[i]; return { teacher_id: x.id, name: x.display, classes: Object.keys(D.C).filter(function (c) { return D.C[c].tid === x.id; }).map(function (c) { return { id: +c, name: D.C[c].name }; }) }; }).filter(function (t) { return t.classes.length; }), needs_admin: false, notice: D.notice || null, closed: closedList() });
+    if (a === "directory") return reply({ teachers: Object.keys(D.U).filter(function (i) { return D.U[i].role === "teacher"; }).map(function (i) { var x = D.U[i]; return { teacher_id: x.id, name: x.display, classes: Object.keys(D.C).filter(function (c) { return D.C[c].tid === x.id; }).map(function (c) { return { id: +c, name: D.C[c].name }; }) }; }).filter(function (t) { return t.classes.length; }), needs_admin: false, notice: D.notice || null, closed: closedList(), courses: pubCourses() });
+    if (a === "reserve") {
+      var cr = +b.course_id ? find(D.courses || [], +b.course_id) : null; if (+b.course_id && (!cr || !cr.open)) return reply({ error: "ثبت‌نام این دوره بسته شده یا پیدا نشد." }, 404);
+      var nm0 = String(b.name || "").trim(), fm0 = String(b.family || "").trim(), ph0 = String(b.phone || "").replace(/[\s-]/g, ""); if (nm0.length < 2 || fm0.length < 2) return reply({ error: "یکی از فیلدها کوتاه‌تر از حد لازم است." }, 400); if (!/^\+?\d{10,14}$/.test(ph0)) return reply({ error: "شماره‌ی موبایل درست نیست." }, 400);
+      var md0 = cr && cr.kind !== "both" ? cr.kind : String(b.mode || ""); if (md0 !== "in" && md0 !== "online") return reply({ error: "نوع کلاس رو انتخاب کن: حضوری یا آنلاین." }, 400); var em0 = String(b.email || "").trim(); if (em0 && !/^\S+@\S+\.\S+$/.test(em0)) return reply({ error: "ایمیل درست نیست." }, 400);
+      D.resvs = D.resvs || []; var cid0 = cr ? cr.id : 0; if (D.resvs.some(function (r) { return r.course_id === cid0 && r.phone === ph0 && r.status !== "cancelled"; })) return reply({ error: "با این شماره قبلاً ثبت‌نام کردی. آموزشگاه باهات تماس می‌گیره." }, 409);
+      var stt = cr && cr.cap > 0 && held(cr.id) >= cr.cap ? "wait" : "new"; D.resvs.push({ id: ++D.seq, course_id: cid0, name: nm0, family: fm0, email: em0, phone: ph0, message: String(b.message || "").slice(0, 500), mode: md0, status: stt, ts: now() }); save();
+      return reply({ ok: true, status: stt, title: cr ? cr.title : "" });
+    }
     if (a === "upload") {
       if (role !== "teacher") return reply({ error: "این کار فقط برای معلمه." }, 403);
       var fl = opt && opt.body && opt.body.get && opt.body.get("file"); if (!fl) return reply({ error: "فایلی نیومد." }, 400);
@@ -158,7 +174,7 @@
     if (a === "act") {
       if (ROLE.admin.test(b.type) && role !== "admin") return reply({ error: "این کار فقط برای مدیره." }, 403);
       if (ROLE.teacher.test(b.type) && role !== "teacher" && !(role === "admin" && /^request\./.test(b.type))) return reply({ error: "این کار فقط برای معلمه." }, 403);
-      if (!/^(profile|teacher\.|user\.|request\.|site\.|admin\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
+      if (!/^(profile|teacher\.|user\.|request\.|site\.|admin\.|course\.|resv\.)/.test(b.type) && !D.cur) return reply({ error: "اول باید وارد یه کلاس بشی." }, 409);
       try { (A[b.type] || function () { throw new Error("نامعتبر."); })(b, role === "teacher"); } catch (e) { return reply({ error: e.message }, 400); }
       save(); return reply({ ok: true });
     }

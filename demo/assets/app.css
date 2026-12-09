@@ -280,3 +280,28 @@ details.nw>form{padding-bottom:16px}
 .orline{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.9rem;margin-top:4px}.orline:before,.orline:after{content:"";flex:1;height:1px;background:var(--line)}
 
 .helplink{margin:2px 0 12px;text-align:center}.helplink .btn{font-size:14px}
+
+/* ثبت‌نام و رزرو دوره */
+.lead2{color:var(--muted);line-height:1.9;margin:6px 0 0;max-width:60ch}
+.crs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-top:20px}
+.crs{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:8px;align-content:start;box-shadow:0 8px 24px rgba(20,53,44,.07)}
+.crs h3{margin:0;font-size:1.05rem;color:var(--ink)}.crs p{margin:0;color:var(--muted);line-height:1.8}
+.crs .tg{display:flex;gap:6px;flex-wrap:wrap}.crs .tg span{background:#eef5f2;color:#1d4f41;border-radius:999px;padding:2px 10px;font-size:.8rem}
+.crs .left{font-weight:700;color:#2d7260}.crs .left.low{color:#b45309}.crs .left.full{color:#9a3412}
+.rv-row{display:grid;gap:6px;border-top:1px solid var(--line);padding:10px 0}.rv-row.off{opacity:.55}
+.rv-row .acts{display:flex;gap:6px;flex-wrap:wrap}.bdg.ok{background:#2d7260}.bdg.gray{background:#6b7280}
+.urlbox{width:100%;direction:ltr;text-align:left}
+.rv-row .bdg,.item h .bdg{margin-inline-start:8px}.item>div>.bdg{margin-inline-start:8px}
+
+.lp-tabs{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.lp-tabsin{display:flex;gap:8px;padding-block:8px}.lp-tabsin .menubtn.x{flex:1;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}
+.lp-tabsin button[aria-selected=true]{background:linear-gradient(135deg,#4aa58b,#2d7260);color:#fff;border-color:transparent}
+#landing:not([data-view=about])>*:not(#lpNotice):not(.lp-tabs):not(#regPage):not(dialog){display:none!important}
+#landing[data-view=about] #regPage,#landing[data-view=about] .lp-nav{display:none!important}
+.regwrap{max-width:520px;margin-inline:auto;padding-block:26px 40px;display:grid;gap:14px}.regh{margin:6px 0 0;font-size:1.7rem;color:var(--ink)}
+.regcard{background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(20,53,44,.08)}
+.regrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:380px){.regrow{grid-template-columns:minmax(0,1fr)}}
+.regnote{text-align:center}.regcard textarea{width:100%;min-height:84px}
+.rv-msg{margin:4px 0 0;color:var(--ink);line-height:1.8}
+.lp-tabsin{align-items:center;justify-content:space-between}.menubtn{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;flex:none}
+.menudlg{border:0;border-radius:20px;padding:0;width:min(320px,92vw);margin:64px auto auto;box-shadow:0 20px 50px rgba(0,0,0,.25)}.menudlg::backdrop{background:rgba(10,30,25,.35)}.menuin{display:grid;gap:10px;padding:16px}.menuin .hint{margin:0;text-align:center}
