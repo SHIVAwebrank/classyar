@@ -23,10 +23,20 @@
     <span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span>
     <button type="button" class="menubtn" id="menuBtn" aria-haspopup="dialog" aria-label="منو"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>منو</span></button>
   </div></div>
-  <main id="regPage"><div class="wrap regwrap">
-    <h1 class="regh">ثبت‌نام در آموزشگاه</h1>
-    <p class="lead2">فرم رو پر کن تا آموزشگاه باهات تماس بگیره. دیگه لازم نیست تو دایرکت یا واتساپ منتظر جواب بمونی.</p>
-    <form id="fRsv" class="form regcard" novalidate>
+  <main id="regPage"><div class="reghero">
+    <i class="rg-orb o1" aria-hidden="true"></i><i class="rg-orb o2" aria-hidden="true"></i>
+    <div class="rg-in">
+      <span class="rg-mark" aria-hidden="true"></span>
+      <h1 class="rg-h">ثبت‌نام در آموزشگاه</h1>
+      <p class="rg-p">فقط چند ثانیه وقت می‌گیره.<br>بعد از ثبت‌نام، آموزشگاه خودش باهات تماس می‌گیره.</p>
+      <button class="rg-btn" id="regOpen" type="button">ثبت‌نام</button>
+      <ul class="rg-chips"><li>چند ثانیه</li><li>بدون ساخت حساب</li><li>تماس از طرف آموزشگاه</li></ul>
+    </div>
+  </div></main>
+  <dialog id="rsvDlg" class="lp-dlg" aria-label="فرم ثبت‌نام">
+    <button class="lp-x" type="button" aria-label="بستن" onclick="document.getElementById('rsvDlg').close()">×</button>
+    <form id="fRsv" class="form" novalidate>
+      <h2 id="rsvTitle">ثبت‌نام</h2>
       <div id="rsvFields" class="form">
         <div class="regrow">
           <label class="f">نام<input id="rName" autocomplete="given-name" maxlength="40"></label>
@@ -40,12 +50,12 @@
         <p class="msg" id="rMsg" role="alert"></p>
         <button class="btn lg" id="rGo" type="submit">ثبت‌نام</button>
       </div>
-      <div id="rDone" class="form" hidden><h2 id="rDoneTitle">ثبت‌نامت انجام شد</h2><p class="good" id="rDoneText"></p><button class="btn ghost" id="rDoneBtn" type="button">ثبت‌نام یک نفر دیگه</button></div>
+      <div id="rDone" class="form" hidden><h2 id="rDoneTitle">ثبت‌نامت انجام شد</h2><p class="good" id="rDoneText"></p><button class="btn ghost" id="rDoneBtn" type="button">باشه</button></div>
     </form>
-  </div></main>
+  </dialog>
   <dialog id="menuDlg" class="menudlg" aria-label="منو"><div class="menuin">
     <p class="hint">نسخهٔ نمایشی با اطلاعات نمونه</p>
-    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('reg')">ثبت‌نام</button>
+    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('reg');cyReg()">ثبت‌نام</button>
     <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('about')">معرفی کلاس‌یار</button>
     <button class="btn" type="button" onclick="document.getElementById('menuDlg').close();cyDemoOpen('admin')">ورود به‌عنوان مدیر</button>
     <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyDemoOpen('teacher')">ورود به‌عنوان معلم</button>
