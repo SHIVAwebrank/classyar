@@ -19,6 +19,35 @@
 <!-- ===== صفحه‌ی اول + ورود ===== -->
 <div id="landing" hidden>
   <div id="lpNotice" class="lp-notice" hidden role="status"></div>
+  <div class="lp-tabs regtop"><div class="wrap lp-tabsin">
+    <span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span>
+    <button type="button" class="menubtn" id="menuBtn" aria-haspopup="dialog" aria-label="منو"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>منو</span></button>
+  </div></div>
+  <main id="regPage"><div class="wrap regwrap">
+    <h1 class="regh">ثبت‌نام در آموزشگاه</h1>
+    <p class="lead2">فرم رو پر کن تا آموزشگاه باهات تماس بگیره. دیگه لازم نیست تو دایرکت یا واتساپ منتظر جواب بمونی.</p>
+    <form id="fRsv" class="form regcard" novalidate>
+      <div id="rsvFields" class="form">
+        <div class="regrow">
+          <label class="f">نام<input id="rName" autocomplete="given-name" maxlength="40"></label>
+          <label class="f">نام خانوادگی<input id="rFamily" autocomplete="family-name" maxlength="40"></label>
+        </div>
+        <label class="f">شمارهٔ تلفن<input id="rPhone" type="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="09123456789"></label>
+        <label class="f">ایمیل <em>(اختیاری)</em><input id="rEmail" type="email" autocomplete="email" maxlength="120" dir="ltr"></label>
+        <label class="f" id="rModeBox">نوع کلاس<select id="rMode"><option value="">انتخاب کن…</option><option value="in">حضوری</option><option value="online">آنلاین</option></select></label>
+        <label class="f">پیام <em>(اختیاری)</em><textarea id="rMsg2" maxlength="500" rows="3" placeholder="مثلاً: برای کدوم دوره یا چه ساعتی تماس بگیرن؟"></textarea></label>
+        <input id="rWeb" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;inset-inline-start:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none">
+        <p class="msg" id="rMsg" role="alert"></p>
+        <button class="btn lg" id="rGo" type="submit">ثبت‌نام</button>
+      </div>
+      <div id="rDone" class="form" hidden><h2 id="rDoneTitle">ثبت‌نامت انجام شد</h2><p class="good" id="rDoneText"></p><button class="btn ghost" id="rDoneBtn" type="button">ثبت‌نام یک نفر دیگه</button></div>
+    </form>
+  </div></main>
+  <dialog id="menuDlg" class="menudlg" aria-label="منو"><div class="menuin">
+    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('reg')">ثبت‌نام</button>
+    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('about')">معرفی کلاس‌یار</button>
+    <button class="btn" type="button" onclick="document.getElementById('menuDlg').close();cyOpenLogin()">ورود به کلاس‌یار</button>
+  </div></dialog>
   <header class="lp-nav"><div class="wrap lp-navin">
     <span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span>
     <nav class="lp-links" aria-label="بخش‌ها"><a href="#feat">امکانات</a><a href="#how">چطوری کار می‌کنه</a><a href="#faq">سوال‌ها</a></nav>
@@ -143,6 +172,7 @@
       </form>
     </div>
   </dialog>
+
 </div>
 
 <!-- ===== برنامه ===== -->

@@ -10,6 +10,7 @@ try {
   switch ($a) {
     case 'state':            if ($method !== 'GET') fail('روش نامعتبر.', 405); out(state(require_user()));
     case 'directory':        if ($method !== 'GET') fail('روش نامعتبر.', 405); do_directory(); break;
+    case 'reserve':          post_only(); do_reserve(); break;
     case 'register_student': post_only(); do_register_student(); break;
     case 'request_join':     post_only(); do_request_join(require_user()); break;
     case 'login':            post_only(); do_login(); break;
@@ -55,6 +56,39 @@ function do_push_pull(array $u): void {
   out(['items' => $s->fetchAll()]);
 }
 
+/* ---------- ثبت‌نام و رزرو دوره (عمومی، بدون ورود) ---------- */
+function course_held(int $id): int {
+  $s = db()->prepare("SELECT COUNT(*) FROM reservations WHERE course_id = ? AND status IN ('new','confirmed')"); $s->execute([$id]); return (int)$s->fetchColumn();
+}
+/** دوره‌های بازِ ثبت‌نام. left = جای خالی؛ null یعنی ظرفیت نامحدوده. */
+function public_courses(): array {
+  $o = [];
+  foreach (db()->query("SELECT id, title, kind, teacher, info, cap FROM courses WHERE open = 1 ORDER BY id DESC LIMIT 40")->fetchAll() as $c) {
+    $cap = (int)$c['cap'];
+    $o[] = ['id' => (int)$c['id'], 'title' => $c['title'], 'kind' => $c['kind'], 'teacher' => $c['teacher'], 'info' => $c['info'], 'left' => $cap > 0 ? max(0, $cap - course_held((int)$c['id'])) : null];
+  }
+  return $o;
+}
+function do_reserve(): void {
+  $b = body(); $d = db();
+  if (trim((string)($b['website'] ?? '')) !== '') out(['ok' => true, 'status' => 'new']);   // تله‌ی ربات
+  $ip = client_ip(); throttle("rsv|$ip", 8, 3600);
+  $cid = (int)($b['course_id'] ?? 0); $c = null;
+  if ($cid) { $s = $d->prepare('SELECT * FROM courses WHERE id = ? AND open = 1'); $s->execute([$cid]); $c = $s->fetch(); if (!$c) fail('ثبت‌نام این دوره بسته شده یا پیدا نشد.', 404); }
+  $name = str($b['name'] ?? '', 40, 2); $family = str($b['family'] ?? '', 40, 2); $phone = clean_phone((string)($b['phone'] ?? ''));
+  if ($phone === '') fail('شمارهٔ تلفنت رو بنویس تا آموزشگاه بتونه باهات تماس بگیره.');
+  $email = clean_email((string)($b['email'] ?? '')); $msg = str($b['message'] ?? '', 500);
+  $m = (string)($b['mode'] ?? ''); $mode = ($c && $c['kind'] !== 'both') ? (string)$c['kind'] : $m;
+  if (!in_array($mode, ['in', 'online'], true)) fail('نوع کلاس رو انتخاب کن: حضوری یا آنلاین.');
+  $x = $d->prepare("SELECT 1 FROM reservations WHERE course_id = ? AND phone = ? AND status <> 'cancelled'"); $x->execute([$cid, $phone]);
+  if ($x->fetchColumn()) fail('با این شماره قبلاً ثبت‌نام کردی. آموزشگاه باهات تماس می‌گیره.', 409);
+  note_attempt("rsv|$ip");
+  $status = ($c && (int)$c['cap'] > 0 && course_held($cid) >= (int)$c['cap']) ? 'wait' : 'new';
+  $d->prepare('INSERT INTO reservations(course_id, name, family, email, phone, message, mode, status, ts) VALUES(?,?,?,?,?,?,?,?,?)')->execute([$cid, $name, $family, $email, $phone, $msg, $mode, $status, time()]);
+  foreach ($d->query("SELECT id FROM users WHERE role = 'admin' LIMIT 20")->fetchAll() as $a)
+    notify_user((int)$a['id'], $status === 'wait' ? 'ثبت‌نام جدید (لیست انتظار)' : 'ثبت‌نام جدید', $name . ' ' . $family . ($c ? ' برای «' . $c['title'] . '»' : '') . ' ثبت‌نام کرد. تلفن: ' . $phone);
+  out(['ok' => true, 'status' => $status, 'title' => $c ? $c['title'] : '']);
+}
 function post_only(): void { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') fail('روش نامعتبر.', 405); }
 
 function find_class(string $code): ?array {
@@ -85,7 +119,7 @@ function dir_data(): array {
 }
 function do_directory(): void {
   $n = db()->query("SELECT COUNT(*) FROM users WHERE role='admin'")->fetchColumn();
-  out(['teachers' => dir_data(), 'needs_admin' => (int)$n === 0, 'notice' => site_notice(), 'closed' => closed_today()]);
+  out(['teachers' => dir_data(), 'needs_admin' => (int)$n === 0, 'notice' => site_notice(), 'closed' => closed_today(), 'courses' => public_courses()]);
 }
 
 function new_student_fields(array $b): array {
@@ -336,7 +370,9 @@ function state_admin(array $u, array $me): array {
   $reqs = [];
   foreach ($d->query("SELECT r.id, r.ts, c.name AS cname, t.display AS tname, u.display, u.login, u.phone FROM join_requests r JOIN classes c ON c.id = r.class_id JOIN users u ON u.id = r.user_id LEFT JOIN users t ON t.id = c.teacher_id ORDER BY r.ts")->fetchAll() as $r) $reqs[] = ['id' => (int)$r['id'], 'ts' => (int)$r['ts'], 'class' => $r['cname'], 'teacher' => (string)$r['tname'], 'name' => $r['display'], 'login' => $r['login'], 'phone' => $r['phone']];
   $cl = $d->query("SELECT c.id, c.name, u.display AS t FROM classes c LEFT JOIN users u ON u.id = c.teacher_id WHERE c.teacher_id IS NOT NULL ORDER BY u.display, c.name")->fetchAll();
-  return ['me' => $me, 'reqs' => $reqs, 'classes' => [], 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'teachers' => $teachers, 'students' => $students, 'feed' => admin_feed(), 'stats' => ['teachers' => count($teachers), 'students' => count($students)], 'all_classes' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'teacher' => (string)$x['t']], $cl)];
+  $courses = []; foreach ($d->query("SELECT id, title, kind, teacher, info, cap, open FROM courses ORDER BY id DESC")->fetchAll() as $c) { $c['id'] = (int)$c['id']; $c['cap'] = (int)$c['cap']; $c['open'] = (int)$c['open']; $c['held'] = course_held($c['id']); $courses[] = $c; }
+  $resvs = array_map(fn($r) => ['id' => (int)$r['id'], 'course_id' => (int)$r['course_id'], 'name' => $r['name'], 'family' => $r['family'], 'email' => $r['email'], 'phone' => $r['phone'], 'message' => $r['message'], 'mode' => $r['mode'], 'status' => $r['status'], 'ts' => (int)$r['ts']], $d->query("SELECT id, course_id, name, family, email, phone, message, mode, status, ts FROM reservations ORDER BY id DESC LIMIT 800")->fetchAll());
+  return ['me' => $me, 'courses' => $courses, 'resvs' => $resvs, 'reqs' => $reqs, 'classes' => [], 'cls' => null, 'packs' => [], 'notes' => [], 'qs' => [], 'helps' => [], 'teachers' => $teachers, 'students' => $students, 'feed' => admin_feed(), 'stats' => ['teachers' => count($teachers), 'students' => count($students)], 'all_classes' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'teacher' => (string)$x['t']], $cl)];
 }
 
 function need_admin(array $u): void { if ($u['role'] !== 'admin') fail('این کار فقط برای مدیره.', 403); }
@@ -379,6 +415,20 @@ function global_act(array $u, array $b, string $t): bool {
       $d->prepare('UPDATE sessions SET user_id = real_id, real_id = 0, class_id = NULL WHERE token_hash = ?')->execute([hash('sha256', (string)($_COOKIE['cy_s'] ?? ''))]);
       return true;
     }
+    case 'course.save': {
+      need_admin($u); $id = (int)($b['id'] ?? 0); $kind = in_array($b['kind'] ?? '', ['in', 'online', 'both'], true) ? $b['kind'] : 'in';
+      $title = str($b['title'] ?? '', 80, 3); $teacher = str($b['teacher'] ?? '', 40); $info = str($b['info'] ?? '', 200); $cap = max(0, min(500, (int)($b['cap'] ?? 0)));
+      if ($id) { $d->prepare('UPDATE courses SET title=?, kind=?, teacher=?, info=?, cap=? WHERE id=?')->execute([$title, $kind, $teacher, $info, $cap, $id]); }
+      else $d->prepare('INSERT INTO courses(title, kind, teacher, info, cap, open, created) VALUES(?,?,?,?,?,1,?)')->execute([$title, $kind, $teacher, $info, $cap, time()]);
+      return true;
+    }
+    case 'course.open': { need_admin($u); $d->prepare('UPDATE courses SET open = ? WHERE id = ?')->execute([empty($b['open']) ? 0 : 1, (int)($b['id'] ?? 0)]); return true; }
+    case 'course.delete': { need_admin($u); $id = (int)($b['id'] ?? 0); $d->prepare('DELETE FROM reservations WHERE course_id = ?')->execute([$id]); $d->prepare('DELETE FROM courses WHERE id = ?')->execute([$id]); return true; }
+    case 'resv.set': {
+      need_admin($u); $st = (string)($b['status'] ?? ''); if (!in_array($st, ['new', 'confirmed', 'wait', 'cancelled'], true)) fail('وضعیت نامعتبر.');
+      $d->prepare('UPDATE reservations SET status = ? WHERE id = ?')->execute([$st, (int)($b['id'] ?? 0)]); return true;
+    }
+    case 'resv.delete': { need_admin($u); $d->prepare('DELETE FROM reservations WHERE id = ?')->execute([(int)($b['id'] ?? 0)]); return true; }
     case 'site.notice': {
       need_admin($u); $text = str($b['text'] ?? '', 300); $kind = ($b['kind'] ?? '') === 'close' ? 'close' : 'info';
       site_notice_set($text, $kind);
