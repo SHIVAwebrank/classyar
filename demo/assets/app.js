@@ -211,7 +211,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 17;
+  var VER = 18;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];

@@ -352,3 +352,10 @@ details.nw>form{padding-bottom:16px}
 .cfti{position:fixed;top:-12px;width:9px;height:14px;border-radius:2px;z-index:100001;pointer-events:none;animation:cfFall linear forwards}
 @keyframes cfFall{to{transform:translate3d(var(--dx),105vh,0) rotate(var(--rot));opacity:.9}}
 @media(prefers-reduced-motion:reduce){.rg-orb,.rg-fl,.rg-mark,.rg-mark:before,.rg-btn,.rg-btn:before,.rg-h,.rg-p,.rg-chips,.rg-chips li,.rg-hl:after,.rg-ok circle,.rg-ok path{animation:none!important}.rg-hl:after{transform:none}.rg-ok circle,.rg-ok path{stroke-dashoffset:0}.cfti{display:none}}
+/* v18: ثبت‌نام در پاپ‌آپ — فاصله از لبه پایین */
+#rsvDlg{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))!important}
+#rsvDlg #rGo{margin-top:14px;margin-bottom:4px}
+#rsvDlg #rDoneBtn{margin-top:10px}
+#rsvDlg .msg:empty{display:none}
+#rsvDlg #rMsg2{min-height:64px;height:64px}
+#rsvDlg #rGo{position:sticky;bottom:0;z-index:3;box-shadow:0 -12px 0 6px #fff}
