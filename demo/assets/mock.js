@@ -1,6 +1,6 @@
 /* بک‌اند نمونه: همه‌چیز فقط تو مرورگر خود بازدیدکننده ذخیره می‌شه (localStorage). */
 (function () {
-  var KEY = "cy-demo-v8", now = function () { return Math.floor(Date.now() / 1000); };
+  var KEY = "cy-demo-v9", now = function () { return Math.floor(Date.now() / 1000); };
   function seed() {
     var t = now();
     var c1 = { id: 1, tid: 1, name: "ریاضی دهم", notice: "جلسه‌ی چهارشنبه ۱۵ دقیقه دیرتر شروع می‌شه.", closed: null,
@@ -15,9 +15,9 @@
       packs: [{ id: 3, ts: t - 9000, title: "آرایه‌های ادبی: مرور", items: [{ type: "pdf", label: "جزوه‌ی خلاصه", mb: 0.03, url: "sample.pdf" }] }], notes: [], qs: [], helps: [] };
     return { seq: 100, meId: 0, cur: 0,
       U: { 1: { id: 1, role: "teacher", login: "rezaei", display: "خانم رضایی", email: "", phone: "", status: "active" }, 2: { id: 2, role: "teacher", login: "karimi", display: "آقای کریمی", email: "", phone: "", status: "active" },
-        13: { id: 13, role: "student", login: "aliradm", display: "علی رادمنش", email: "", phone: "", status: "pending" }, 3: { id: 3, role: "admin", login: "boss", display: "مدیر آموزشگاه", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" }, 11: { id: 11, role: "student", login: "amir", display: "امیر محمدی", email: "", phone: "", status: "active" }, 12: { id: 12, role: "student", login: "negar", display: "نگار کاظمی", email: "", phone: "", status: "active" } },
-      courses: [{ id: 50, title: "کنکور تجربی، ترم بهمن", kind: "both", teacher: "آقای کریمی", info: "شروع ۱۵ دی · شنبه و دوشنبه ۱۶ تا ۱۸", cap: 20, open: 1 }, { id: 51, title: "ریاضی دهم، کلاس تقویتی", kind: "in", teacher: "خانم رضایی", info: "جمعه‌ها ۹ تا ۱۱", cap: 12, open: 1 }],
-      resvs: [{ id: 200, course_id: 50, name: "محمد", family: "حسینی", email: "", phone: "09121234567", message: "", mode: "in", status: "confirmed", ts: t - 86400 }, { id: 201, course_id: 0, name: "نگار", family: "کاظمی", email: "negar@example.com", phone: "09357654321", message: "برای پایهٔ دوازدهم تماس بگیرید، بعدازظهرها در دسترسم.", mode: "in", status: "new", ts: t - 7200 }, { id: 202, course_id: 51, name: "کیان", family: "محمدی", email: "", phone: "09123456780", message: "", mode: "in", status: "new", ts: t - 3000 }],
+        13: { id: 13, role: "student", login: "aliradm", display: "علی رادمنش", email: "", phone: "", status: "pending" }, 3: { id: 3, role: "admin", login: "boss", display: "مدیر", email: "", phone: "", status: "active" }, 10: { id: 10, role: "student", login: "sara", display: "سارا احمدی", email: "", phone: "", status: "active" }, 11: { id: 11, role: "student", login: "amir", display: "امیر محمدی", email: "", phone: "", status: "active" }, 12: { id: 12, role: "student", login: "negar", display: "نگار کاظمی", email: "", phone: "", status: "active" } },
+      courses: [{ id: 50, title: "دورهٔ مقدماتی، ترم بهمن", kind: "both", teacher: "آقای کریمی", info: "شروع ۱۵ دی · شنبه و دوشنبه ۱۶ تا ۱۸", cap: 20, open: 1 }, { id: 51, title: "دورهٔ تقویتی", kind: "in", teacher: "خانم رضایی", info: "جمعه‌ها ۹ تا ۱۱", cap: 12, open: 1 }],
+      resvs: [{ id: 200, course_id: 50, name: "محمد", family: "حسینی", email: "", phone: "09121234567", message: "", mode: "in", status: "confirmed", ts: t - 86400 }, { id: 201, course_id: 0, name: "نگار", family: "کاظمی", email: "negar@example.com", phone: "09357654321", message: "برای دورهٔ مقدماتی تماس بگیرید، بعدازظهرها در دسترسم.", mode: "in", status: "new", ts: t - 7200 }, { id: 202, course_id: 51, name: "کیان", family: "محمدی", email: "", phone: "09123456780", message: "", mode: "in", status: "new", ts: t - 3000 }],
       C: { 1: c1, 2: c2 }, mem: { 10: [1, 2], 11: [1], 12: [1] }, reqs: [{ id: 90, uid: 13, cid: 1, ts: t - 1800 }] };
   }
   var D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!D || !D.C) D = seed();
@@ -137,7 +137,7 @@
       var cr = +b.course_id ? find(D.courses || [], +b.course_id) : null; if (+b.course_id && (!cr || !cr.open)) return reply({ error: "ثبت‌نام این دوره بسته شده یا پیدا نشد." }, 404);
       var nm0 = String(b.name || "").trim(), fm0 = String(b.family || "").trim(), ph0 = String(b.phone || "").replace(/[\s-]/g, ""); if (nm0.length < 2 || fm0.length < 2) return reply({ error: "یکی از فیلدها کوتاه‌تر از حد لازم است." }, 400); if (!/^\+?\d{10,14}$/.test(ph0)) return reply({ error: "شماره‌ی موبایل درست نیست." }, 400);
       var md0 = cr && cr.kind !== "both" ? cr.kind : String(b.mode || ""); if (md0 !== "in" && md0 !== "online") return reply({ error: "نوع کلاس رو انتخاب کن: حضوری یا آنلاین." }, 400); var em0 = String(b.email || "").trim(); if (em0 && !/^\S+@\S+\.\S+$/.test(em0)) return reply({ error: "ایمیل درست نیست." }, 400);
-      D.resvs = D.resvs || []; var cid0 = cr ? cr.id : 0; if (D.resvs.some(function (r) { return r.course_id === cid0 && r.phone === ph0 && r.status !== "cancelled"; })) return reply({ error: "با این شماره قبلاً ثبت‌نام کردی. آموزشگاه باهات تماس می‌گیره." }, 409);
+      D.resvs = D.resvs || []; var cid0 = cr ? cr.id : 0; if (D.resvs.some(function (r) { return r.course_id === cid0 && r.phone === ph0 && r.status !== "cancelled"; })) return reply({ error: "با این شماره قبلاً ثبت‌نام کردی. باهات تماس می‌گیریم." }, 409);
       var stt = cr && cr.cap > 0 && held(cr.id) >= cr.cap ? "wait" : "new"; D.resvs.push({ id: ++D.seq, course_id: cid0, name: nm0, family: fm0, email: em0, phone: ph0, message: String(b.message || "").slice(0, 500), mode: md0, status: stt, ts: now() }); save();
       return reply({ ok: true, status: stt, title: cr ? cr.title : "" });
     }

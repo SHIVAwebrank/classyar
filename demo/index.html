@@ -30,9 +30,9 @@
     <div class="rg-in">
       <span class="rg-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.2 2.7 3 6 3s6-1.8 6-3v-4.5"/><path d="M22 9v6"/></svg></span>
       <h1 class="rg-h">همین امروز <span class="rg-hl">ثبت‌نام</span> کن</h1>
-      <p class="rg-p">فقط چند ثانیه وقت می‌گیره.<br>بعدش آموزشگاه خودش باهات تماس می‌گیره.</p>
+      <p class="rg-p">فقط چند ثانیه وقت می‌گیره.<br>بعدش خودمون باهات تماس می‌گیریم.</p>
       <button class="rg-btn" id="regOpen" type="button"><span>ثبت‌نام</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-      <ul class="rg-chips"><li>⚡ چند ثانیه</li><li>🔓 بدون ساخت حساب</li><li>📞 تماس از طرف آموزشگاه</li></ul>
+      <ul class="rg-chips"><li>⚡ چند ثانیه</li><li>🔓 بدون ساخت حساب</li><li>📞 تماس از طرف ما</li></ul>
     </div>
   </div></main>
   <dialog id="rsvDlg" class="lp-dlg" aria-label="فرم ثبت‌نام">
@@ -155,7 +155,7 @@
       <div class="note info" id="demoBox">نمونه‌ست؛ هر چی بنویسی فقط تو مرورگر خودت می‌مونه. دانش‌آموز تأییدشده: <b dir="ltr">sara</b> · معلم‌ها: <b dir="ltr">rezaei</b> و <b dir="ltr">karimi</b> · مدیر: <b dir="ltr">boss</b> (رمز: هر چیزی). درخواست جدیدت رو با دکمه‌ی «دیدن به‌عنوان معلم» تأیید کن.</div>
       <form id="fStudent" class="form" novalidate>
         <h2 id="sTitle">ورود</h2>
-        <div id="adminBox" class="adminbox" hidden><b>هنوز مدیری ساخته نشده.</b><span>اگه تو مدیر آموزشگاهی، اول حساب مدیر رو بساز.</span><button class="btn ghost" id="adminGo" type="button">ساخت حساب مدیر</button></div>
+        <div id="adminBox" class="adminbox" hidden><b>هنوز مدیری ساخته نشده.</b><span>اگه تو مدیری، اول حساب مدیر رو بساز.</span><button class="btn ghost" id="adminGo" type="button">ساخت حساب مدیر</button></div>
         <div id="sFields" class="form">
           <div id="sReg" class="form" hidden>
             <label class="f">معلم<select id="sTeacher"></select></label>
@@ -179,10 +179,10 @@
         <label class="f">نام کاربری<input id="tUser" autocomplete="username" maxlength="30" dir="ltr"></label>
         <label class="f">رمز<input id="tPass" type="password" autocomplete="current-password" maxlength="100" dir="ltr"></label>
         <div id="tNew" hidden>
-          <label class="f">اسم مدیر<input id="tDisplay" maxlength="40" placeholder="مثلاً مدیر آموزشگاه"></label>
+          <label class="f">اسم مدیر<input id="tDisplay" maxlength="40" placeholder="مثلاً مدیر"></label>
           <label class="f">کلید راه‌اندازی<input id="tInvite" maxlength="100" dir="ltr" autocomplete="off"><small class="hint">همون کلیدی که تو فایل config.php سرور گذاشتی.</small></label>
         </div>
-        <p class="hint" id="tHint">معلم‌ها رو مدیر آموزشگاه اضافه می‌کنه؛ نام کاربری و رمز رو از مدیر بگیر.</p>
+        <p class="hint" id="tHint">معلم‌ها رو مدیر اضافه می‌کنه؛ نام کاربری و رمز رو از مدیر بگیر.</p>
         <div class="stk"><p class="msg" id="tMsg" role="alert"></p>
         <button class="btn" id="tGo" type="submit">ورود</button>
         <button class="link" id="tSwap" type="button">برگشت به ورود</button></div>
