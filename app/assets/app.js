@@ -43,6 +43,10 @@
   var CRS = [], KIND = { "in": "حضوری", online: "آنلاین", both: "حضوری یا آنلاین" }, rsvPre = (new URLSearchParams(location.search).get("r") || "");
   function paintCourses() {}
   window.cyView = function (v) { var L = document.getElementById("landing"); L.dataset.view = v === "about" ? "about" : "reg"; window.scrollTo(0, 0); try { history.replaceState(null, "", v === "about" ? "#about" : location.pathname + location.search); } catch (e) {} };
+  function confetti() {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return; var cols = ["#2d7260", "#4fb08f", "#ffd27a", "#e0952b", "#8fd0b8", "#ff8a65"], host = document.querySelector("dialog[open]") || document.body;
+    for (var i = 0; i < 46; i++) { var c = document.createElement("i"); c.className = "cfti"; c.style.cssText = "left:" + (Math.random() * 100) + "vw;background:" + cols[i % cols.length] + ";--dx:" + (Math.random() * 120 - 60) + "px;--rot:" + (Math.random() * 900 - 450) + "deg;animation-duration:" + (1.8 + Math.random() * 1.6) + "s;animation-delay:" + (Math.random() * .5) + "s"; host.appendChild(c); (function (n) { setTimeout(function () { n.remove(); }, 4200); })(c); }
+  }
   window.cyReg = function () { var d = $("#rsvDlg"); $("#rsvFields").hidden = false; $("#rsvTitle").hidden = false; $("#rDone").hidden = true; setMsg("#rMsg", ""); $("#rGo").disabled = false; if (!d.open) d.showModal(); };
   function wireReg() {
     $("#regOpen").onclick = window.cyReg;
@@ -53,7 +57,7 @@
       if (nm.length < 2) return setMsg("#rMsg", "اسمت رو بنویس.", 1); if (fm.length < 2) return setMsg("#rMsg", "نام خانوادگیت رو بنویس.", 1); if (ph.length < 10) return setMsg("#rMsg", "شمارهٔ تلفنت رو کامل بنویس.", 1); if (!$("#rMode").value) return setMsg("#rMsg", "نوع کلاس رو انتخاب کن: حضوری یا آنلاین.", 1);
       var btn = $("#rGo"), label = btn.textContent; busy(btn, true, label); setMsg("#rMsg", "");
       api("reserve", { course_id: 0, name: nm, family: fm, phone: ph, email: $("#rEmail").value.trim(), message: $("#rMsg2").value.trim(), mode: $("#rMode").value, website: $("#rWeb").value }).then(function (j) {
-        busy(btn, false, label); $("#rsvFields").hidden = true; $("#rDone").hidden = false; $("#rsvTitle").hidden = true; $("#rDoneTitle").textContent = j.status === "wait" ? "تو لیست انتظار هستی" : "ثبت‌نامت انجام شد";
+        busy(btn, false, label); $("#rsvFields").hidden = true; $("#rDone").hidden = false; $("#rsvTitle").hidden = true; if (j.status !== "wait") confetti(); $("#rDoneTitle").textContent = j.status === "wait" ? "تو لیست انتظار هستی" : "ثبت‌نامت انجام شد";
         $("#rDoneText").textContent = j.status === "wait" ? "ظرفیت «" + j.title + "» پر شده. اسمت تو لیست انتظار ثبت شد و اگه جا باز بشه آموزشگاه باهات تماس می‌گیره." : nm + " عزیز، ثبت‌نامت" + (j.title ? " برای «" + j.title + "»" : "") + " ثبت شد. آموزشگاه به‌زودی با همین شماره باهات تماس می‌گیره.";
         ["#rName", "#rFamily", "#rPhone", "#rEmail", "#rMsg2"].forEach(function (i) { $(i).value = ""; }); $("#rMode").value = ""; loadDir();
       }, function (e) { busy(btn, false, label); setMsg("#rMsg", e.message, 1); });
