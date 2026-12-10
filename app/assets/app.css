@@ -359,3 +359,23 @@ details.nw>form{padding-bottom:16px}
 #rsvDlg .msg:empty{display:none}
 #rsvDlg #rMsg2{min-height:64px;height:64px}
 #rsvDlg #rGo{position:sticky;bottom:0;z-index:3;box-shadow:0 -12px 0 6px #fff}
+
+/* v21: دوره‌ها + سوییچ نقش */
+.rolesw{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px;flex:none}
+.rolesw button{border:0;background:transparent;border-radius:999px;padding:7px 13px;font:inherit;font-weight:700;font-size:.86rem;color:var(--muted);cursor:pointer}
+.rolesw button.on{background:linear-gradient(135deg,#4aa58b,#2d7260);color:#fff;box-shadow:0 2px 8px rgba(45,114,96,.3)}
+.lp-tabsin .logo{font-size:.95rem}
+.rg-see{display:block;margin:14px auto 0;border:0;background:transparent;color:#2d7260;font:inherit;font-weight:700;cursor:pointer;padding:6px 10px;animation:rgBob 2.4s ease-in-out infinite}
+.rg-course{margin:-4px 0 4px;padding:8px 12px;background:#eaf5f0;border-radius:12px;color:#1d4f41;font-weight:700;font-size:.92rem}
+.rgcs{padding:8px max(16px,env(safe-area-inset-left,0px)) 40px;max-width:640px;margin:0 auto}
+.rgcs h2{font-size:1.25rem;margin:18px 0 12px}
+.rgc-list{display:grid;gap:12px}
+.rgc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 24px rgba(29,79,65,.08);animation:rgUp .5s both;transition:transform .2s,box-shadow .2s}
+.rgc:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(29,79,65,.14)}
+.rgc-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.rgc-top b{font-size:1.05rem}
+.rgc-k{flex:none;font-size:.76rem;font-weight:700;padding:3px 10px;border-radius:999px;background:#eaf5f0;color:#2d7260}.rgc-k.online{background:#fff3df;color:#9a6112}.rgc-k.both{background:#eef0fb;color:#4450a6}
+.rgc p{margin:6px 0 0;color:var(--muted);font-size:.9rem}.rgc .rgc-i{color:var(--ink)}
+.rgc-b{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
+.rgc-l{font-size:.84rem;font-weight:700;color:#2d7260}.rgc-l.full{color:#b3541e}
+.rgc .btn{padding:9px 16px}
+@media (prefers-reduced-motion:reduce){.rgc,.rg-see{animation:none}}

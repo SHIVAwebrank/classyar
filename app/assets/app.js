@@ -41,25 +41,37 @@
     b.hidden = false;
   }
   var CRS = [], KIND = { "in": "حضوری", online: "آنلاین", both: "حضوری یا آنلاین" }, rsvPre = (new URLSearchParams(location.search).get("r") || "");
-  function paintCourses() {}
+  var rsvCourse = 0;
+  function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  function paintCourses() {
+    var box = document.getElementById("rgCourses"), list = document.getElementById("rgCList"), see = document.getElementById("rgSee"); if (!box || !list) return;
+    list.textContent = ""; box.hidden = !CRS.length; if (see) see.hidden = !CRS.length;
+    CRS.forEach(function (c, i) {
+      var a = mk("article", "rgc"), top = mk("div", "rgc-top"), full = c.left === 0; top.appendChild(mk("b", "", c.title)); top.appendChild(mk("span", "rgc-k " + c.kind, KIND[c.kind] || ""));
+      a.appendChild(top); if (c.teacher) a.appendChild(mk("p", "rgc-t", "مدرس: " + c.teacher)); if (c.info) a.appendChild(mk("p", "rgc-i", c.info));
+      var bot = mk("div", "rgc-b"); bot.appendChild(mk("span", "rgc-l" + (full ? " full" : ""), c.left == null ? "" : full ? "ظرفیت پره؛ لیست انتظار" : c.left + " جا مونده"));
+      var b = mk("button", "btn", full ? "ثبت‌نام در لیست انتظار" : "ثبت‌نام در این دوره"); b.type = "button"; b.onclick = function () { window.cyReg(c.id); }; bot.appendChild(b); a.appendChild(bot);
+      a.style.animationDelay = (i * 80) + "ms"; list.appendChild(a);
+    });
+  }
   window.cyView = function (v) { var L = document.getElementById("landing"); L.dataset.view = v === "about" ? "about" : "reg"; window.scrollTo(0, 0); try { history.replaceState(null, "", v === "about" ? "#about" : location.pathname + location.search); } catch (e) {} };
   function confetti() {
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return; var cols = ["#2d7260", "#4fb08f", "#ffd27a", "#e0952b", "#8fd0b8", "#ff8a65"], host = document.querySelector("dialog[open]") || document.body;
     for (var i = 0; i < 46; i++) { var c = document.createElement("i"); c.className = "cfti"; c.style.cssText = "left:" + (Math.random() * 100) + "vw;background:" + cols[i % cols.length] + ";--dx:" + (Math.random() * 120 - 60) + "px;--rot:" + (Math.random() * 900 - 450) + "deg;animation-duration:" + (1.8 + Math.random() * 1.6) + "s;animation-delay:" + (Math.random() * .5) + "s"; host.appendChild(c); (function (n) { setTimeout(function () { n.remove(); }, 4200); })(c); }
   }
-  window.cyReg = function () { var d = $("#rsvDlg"); $("#rsvFields").hidden = false; $("#rsvTitle").hidden = false; $("#rDone").hidden = true; setMsg("#rMsg", ""); $("#rGo").disabled = false; if (!d.open) d.showModal(); };
+  window.cyReg = function (id) { var d = $("#rsvDlg"); rsvCourse = +id || 0; var cr = null; CRS.forEach(function (c) { if (c.id === rsvCourse) cr = c; }); if (!cr) rsvCourse = 0; var ct = $("#rCourse"); ct.hidden = !cr; ct.textContent = cr ? "دوره: " + cr.title : ""; $("#rModeBox").hidden = !!(cr && (cr.kind === "in" || cr.kind === "online")); $("#rsvFields").hidden = false; $("#rsvTitle").hidden = false; $("#rDone").hidden = true; setMsg("#rMsg", ""); $("#rGo").disabled = false; if (!d.open) d.showModal(); };
   function wireReg() {
-    $("#regOpen").onclick = window.cyReg;
+    $("#regOpen").onclick = function () { window.cyReg(0); }; if ($("#rgSee")) $("#rgSee").onclick = function () { $("#rgCourses").scrollIntoView({ behavior: "smooth", block: "start" }); };
     var md = $("#menuDlg"); $("#menuBtn").onclick = function () { md.showModal(); }; md.addEventListener("click", function (e) { if (e.target === md) md.close(); });
     $("#rDoneBtn").onclick = function () { $("#rsvDlg").close(); };
     $("#fRsv").onsubmit = function (ev) {
       ev.preventDefault(); var nm = $("#rName").value.trim(), fm = $("#rFamily").value.trim(), ph = $("#rPhone").value.trim();
-      if (nm.length < 2) return setMsg("#rMsg", "اسمت رو بنویس.", 1); if (fm.length < 2) return setMsg("#rMsg", "نام خانوادگیت رو بنویس.", 1); if (ph.length < 10) return setMsg("#rMsg", "شمارهٔ تلفنت رو کامل بنویس.", 1); if (!$("#rMode").value) return setMsg("#rMsg", "نوع کلاس رو انتخاب کن: حضوری یا آنلاین.", 1);
+      if (nm.length < 2) return setMsg("#rMsg", "اسمت رو بنویس.", 1); if (fm.length < 2) return setMsg("#rMsg", "نام خانوادگیت رو بنویس.", 1); if (ph.length < 10) return setMsg("#rMsg", "شمارهٔ تلفنت رو کامل بنویس.", 1); var fixed = ""; CRS.forEach(function (c) { if (c.id === rsvCourse && (c.kind === "in" || c.kind === "online")) fixed = c.kind; }); if (!fixed && !$("#rMode").value) return setMsg("#rMsg", "نوع کلاس رو انتخاب کن: حضوری یا آنلاین.", 1);
       var btn = $("#rGo"), label = btn.textContent; busy(btn, true, label); setMsg("#rMsg", "");
-      api("reserve", { course_id: 0, name: nm, family: fm, phone: ph, email: $("#rEmail").value.trim(), message: $("#rMsg2").value.trim(), mode: $("#rMode").value, website: $("#rWeb").value }).then(function (j) {
-        busy(btn, false, label); $("#rsvFields").hidden = true; $("#rDone").hidden = false; $("#rsvTitle").hidden = true; if (j.status !== "wait") confetti(); $("#rDoneTitle").textContent = j.status === "wait" ? "تو لیست انتظار هستی" : "ثبت‌نامت انجام شد";
+      api("reserve", { course_id: rsvCourse, name: nm, family: fm, phone: ph, email: $("#rEmail").value.trim(), message: $("#rMsg2").value.trim(), mode: fixed || $("#rMode").value, website: $("#rWeb").value }).then(function (j) {
+        busy(btn, false, label); $("#rsvFields").hidden = true; $("#rCourse").hidden = true; $("#rDone").hidden = false; $("#rsvTitle").hidden = true; if (j.status !== "wait") confetti(); $("#rDoneTitle").textContent = j.status === "wait" ? "تو لیست انتظار هستی" : "ثبت‌نامت انجام شد";
         $("#rDoneText").textContent = j.status === "wait" ? "ظرفیت «" + j.title + "» پر شده. اسمت تو لیست انتظار ثبت شد و اگه جا باز بشه باهات تماس می‌گیریم." : nm + " عزیز، ثبت‌نامت" + (j.title ? " برای «" + j.title + "»" : "") + " ثبت شد. به‌زودی با همین شماره باهات تماس می‌گیریم.";
-        ["#rName", "#rFamily", "#rPhone", "#rEmail", "#rMsg2"].forEach(function (i) { $(i).value = ""; }); $("#rMode").value = ""; loadDir();
+        ["#rName", "#rFamily", "#rPhone", "#rEmail", "#rMsg2"].forEach(function (i) { $(i).value = ""; }); $("#rMode").value = ""; rsvCourse = 0; loadDir();
       }, function (e) { busy(btn, false, label); setMsg("#rMsg", e.message, 1); });
     };
   }
@@ -211,7 +223,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 20;
+  var VER = 21;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
