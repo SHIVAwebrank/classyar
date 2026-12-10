@@ -190,7 +190,7 @@
     window.cyOpenLogin();
     setTimeout(function () {
       var $ = function (i) { return document.getElementById(i); };
-      $("sNick").value = role === "student" ? "sara" : role === "admin" ? "boss" : "rezaei"; $("sPass").value = "demo1234";
+      $("sNick").value = role === "student" ? "sara" : role === "admin" ? "boss" : "rezaei"; $("sPass").value = "demo1234"; setTimeout(function () { var g = $("sGo"); if (g) g.click(); }, 60);
     }, 30);
   };
   window.cyDemoReset = function () { localStorage.removeItem(KEY); location.reload(); };

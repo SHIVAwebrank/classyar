@@ -21,6 +21,7 @@
   <div id="lpNotice" class="lp-notice" hidden role="status"></div>
   <div class="lp-tabs regtop"><div class="wrap lp-tabsin">
     <span class="logo"><span class="mark" aria-hidden="true"></span>کلاس‌یار</span>
+    <div class="rolesw" role="group" aria-label="نقش"><button type="button" class="on" aria-pressed="true">دانش‌آموز</button><button type="button" aria-pressed="false" onclick="cyDemoOpen('admin')">مدیر</button></div>
     <button type="button" class="menubtn" id="menuBtn" aria-haspopup="dialog" aria-label="منو"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>منو</span></button>
   </div></div>
   <main id="regPage"><div class="reghero">
@@ -32,13 +33,16 @@
       <h1 class="rg-h">همین امروز <span class="rg-hl">ثبت‌نام</span> کن</h1>
       <p class="rg-p">فقط چند ثانیه وقت می‌گیره.<br>بعدش خودمون باهات تماس می‌گیریم.</p>
       <button class="rg-btn" id="regOpen" type="button"><span>ثبت‌نام</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <button class="rg-see" id="rgSee" type="button" hidden>دیدن دوره‌ها ↓</button>
       <ul class="rg-chips"><li>⚡ چند ثانیه</li><li>🔓 بدون ساخت حساب</li><li>📞 تماس از طرف ما</li></ul>
     </div>
-  </div></main>
+  </div>
+  <section class="rgcs" id="rgCourses" hidden><h2>دوره‌ها</h2><div id="rgCList" class="rgc-list"></div></section></main>
   <dialog id="rsvDlg" class="lp-dlg" aria-label="فرم ثبت‌نام">
     <button class="lp-x" type="button" aria-label="بستن" onclick="document.getElementById('rsvDlg').close()">×</button>
     <form id="fRsv" class="form" novalidate>
       <h2 id="rsvTitle">ثبت‌نام</h2>
+      <p class="rg-course" id="rCourse" hidden></p>
       <div id="rsvFields" class="form">
         <div class="regrow">
           <label class="f">نام<input id="rName" autocomplete="given-name" maxlength="40"></label>
@@ -56,12 +60,8 @@
     </form>
   </dialog>
   <dialog id="menuDlg" class="menudlg" aria-label="منو"><div class="menuin">
-    <p class="hint">نسخهٔ نمایشی با اطلاعات نمونه</p>
-    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('reg');cyReg()">ثبت‌نام</button>
-    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyView('about')">معرفی کلاس‌یار</button>
-    <button class="btn" type="button" onclick="document.getElementById('menuDlg').close();cyDemoOpen('admin')">ورود به‌عنوان مدیر</button>
-    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyDemoOpen('teacher')">ورود به‌عنوان معلم</button>
-    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyDemoOpen('student')">ورود به‌عنوان دانش‌آموز</button>
+    <button class="btn" type="button" onclick="document.getElementById('menuDlg').close();cyView('reg');cyReg(0)">ثبت‌نام در دوره</button>
+    <button class="btn ghost" type="button" onclick="document.getElementById('menuDlg').close();cyDemoOpen('admin')">ورود مدیر</button>
     <button class="link" type="button" onclick="cyDemoReset()">شروع دوباره</button>
   </div></dialog>
   <header class="lp-nav"><div class="wrap lp-navin">
