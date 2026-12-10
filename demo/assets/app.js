@@ -223,7 +223,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 22;
+  var VER = 23;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -827,13 +827,23 @@
     });
   };
 
+  function simpleNotice(p) {
+    var c = el("section", "card"); c.style.cssText = "display:grid;gap:8px"; c.appendChild(el("h2", "", "اعلان برای صفحهٔ ثبت‌نام"));
+    c.appendChild(el("p", "hint", "این متن بالای صفحهٔ ثبت‌نام نشون داده می‌شه؛ مثلاً وقتی کلاس‌ها تعطیل یا آنلاین می‌شن."));
+    if (S.notice) { var cur = el("div", "notice" + (S.notice.kind === "close" ? " close" : "")); cur.appendChild(el("b", "", "الان نمایش داده می‌شه: ")); cur.appendChild(el("span", "", S.notice.text)); c.appendChild(cur); }
+    var ta = el("textarea"); ta.maxLength = 300; ta.style.minHeight = "64px"; ta.placeholder = "مثلاً: این هفته کلاس‌ها آنلاین برگزار می‌شه."; ta.setAttribute("aria-label", "متن اعلان");
+    var q = btn("متن آماده: کلاس‌ها آنلاینه", "ghost", function () { ta.value = "به‌خاطر تعطیلی، این هفته کلاس‌ها آنلاین برگزار می‌شه. همین‌جا ثبت‌نام کن."; ta.focus(); });
+    var ac = el("div", "acts"); ac.appendChild(btn("نمایش در صفحهٔ ثبت‌نام", "", function () { var t = ta.value.trim(); if (t.length < 4) return toast("متن اعلان رو بنویس.", 1); act({ type: "site.notice", text: t, kind: "close" }, "اعلان نمایش داده شد."); }));
+    if (S.notice) ac.appendChild(btn("برداشتن اعلان", "ghost", function () { act({ type: "site.notice", text: "" }, "اعلان برداشته شد."); }));
+    c.append(ta, q, ac); p.appendChild(c);
+  }
   VIEWS.courses = function (p) {
     head(p, "ثبت‌نام‌ها", "هر کسی فرم ثبت‌نام صفحهٔ اول رو پر کنه، همین‌جا می‌بینیش و می‌تونی تماس بگیری.");
     var lk = el("section", "card"); lk.style.cssText = "display:grid;gap:8px"; lk.appendChild(el("h2", "", "لینک ثبت‌نام"));
     lk.appendChild(el("p", "hint", "این لینک رو تو بایو اینستاگرام، پاسخ خودکار واتساپ یا کانال بذار تا همه به‌جای دایرکت، همین فرم رو پر کنن."));
     var url = location.origin + location.pathname, ub = el("input", "urlbox"); ub.readOnly = true; ub.value = url; ub.onfocus = function () { ub.select(); }; ub.setAttribute("aria-label", "لینک ثبت‌نام");
     var cb = btn("کپی لینک", "", function () { function ok() { toast("لینک کپی شد."); } try { navigator.clipboard.writeText(url).then(ok, function () { ub.select(); toast("لینک انتخاب شد؛ کپی کن."); }); } catch (e) { ub.select(); toast("لینک انتخاب شد؛ کپی کن."); } });
-    lk.append(ub, cb); if (!window.CY_SIMPLE) p.appendChild(lk);
+    lk.append(ub, cb); if (window.CY_SIMPLE) simpleNotice(p); else p.appendChild(lk);
     var courses = S.courses || [], resvs = S.resvs || [], CN = {}; courses.forEach(function (c) { CN[c.id] = c.title; });
     var SL = { "new": "جدید", confirmed: "تماس گرفته شد", wait: "لیست انتظار", cancelled: "لغو شد" };
     var rh = el("div", "pagehead sech"); rh.appendChild(el("h2", "", "ثبت‌نام‌ها (" + fa(resvs.length) + ")")); p.appendChild(rh);
