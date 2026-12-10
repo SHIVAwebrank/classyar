@@ -59,14 +59,21 @@
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return; var cols = ["#2d7260", "#4fb08f", "#ffd27a", "#e0952b", "#8fd0b8", "#ff8a65"], host = document.querySelector("dialog[open]") || document.body;
     for (var i = 0; i < 46; i++) { var c = document.createElement("i"); c.className = "cfti"; c.style.cssText = "left:" + (Math.random() * 100) + "vw;background:" + cols[i % cols.length] + ";--dx:" + (Math.random() * 120 - 60) + "px;--rot:" + (Math.random() * 900 - 450) + "deg;animation-duration:" + (1.8 + Math.random() * 1.6) + "s;animation-delay:" + (Math.random() * .5) + "s"; host.appendChild(c); (function (n) { setTimeout(function () { n.remove(); }, 4200); })(c); }
   }
-  window.cyReg = function (id) { var d = $("#rsvDlg"); rsvCourse = +id || 0; var cr = null; CRS.forEach(function (c) { if (c.id === rsvCourse) cr = c; }); if (!cr) rsvCourse = 0; var ct = $("#rCourse"); ct.hidden = !cr; ct.textContent = cr ? "دوره: " + cr.title : ""; $("#rModeBox").hidden = !!(cr && (cr.kind === "in" || cr.kind === "online")); $("#rsvFields").hidden = false; $("#rsvTitle").hidden = false; $("#rDone").hidden = true; setMsg("#rMsg", ""); $("#rGo").disabled = false; if (!d.open) d.showModal(); };
+  function fillCourseSel() { var sel = $("#rCourseSel"); sel.innerHTML = ""; var o0 = document.createElement("option"); o0.value = "0"; o0.textContent = "فعلاً مطمئن نیستم"; sel.appendChild(o0); CRS.forEach(function (c) { var o = document.createElement("option"); o.value = String(c.id); o.textContent = c.title; sel.appendChild(o); }); sel.value = String(rsvCourse || 0); $("#rCourseBox").hidden = !CRS.length; }
+  function syncMode() { var cr = null; CRS.forEach(function (c) { if (c.id === rsvCourse) cr = c; }); $("#rModeBox").hidden = !!(cr && (cr.kind === "in" || cr.kind === "online")); }
+  function clearBad() { document.querySelectorAll("#fRsv .f.bad").forEach(function (l) { l.classList.remove("bad"); var e = l.querySelector(".ferr"); if (e) e.remove(); }); setMsg("#rMsg", ""); }
+  function badField(sel, text) { clearBad(); var el = $(sel), lb = el.closest(".f"); if (lb) { lb.classList.add("bad"); var e = document.createElement("small"); e.className = "ferr"; e.textContent = text; lb.appendChild(e); } setMsg("#rMsg", text, 1); try { el.focus({ preventScroll: true }); el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) {} return false; }
+  function normPhone(v) { var p = String(v || "").replace(/[۰-۹]/g, function (c) { return c.charCodeAt(0) - 1776; }).replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace(/[\s\-()._]/g, ""); if (/^(\+98|0098|98)9\d{9}$/.test(p)) p = "0" + p.replace(/^(\+98|0098|98)/, ""); else if (/^9\d{9}$/.test(p)) p = "0" + p; return p; }
+  function phoneOk(p) { return /^09\d{9}$/.test(p) || /^\+\d{10,14}$/.test(p); }
+  window.cyReg = function (id) { var d = $("#rsvDlg"); rsvCourse = +id || 0; var cr = null; CRS.forEach(function (c) { if (c.id === rsvCourse) cr = c; }); if (!cr) rsvCourse = 0; $("#rCourse").hidden = true; fillCourseSel(); syncMode(); clearBad(); $("#rsvFields").hidden = false; $("#rsvTitle").hidden = false; $("#rDone").hidden = true; $("#rGo").disabled = false; if (!d.open) d.showModal(); };
   function wireReg() {
     $("#regOpen").onclick = function () { window.cyReg(0); }; if ($("#rgSee")) $("#rgSee").onclick = function () { $("#rgCourses").scrollIntoView({ behavior: "smooth", block: "start" }); };
     var md = $("#menuDlg"); $("#menuBtn").onclick = function () { md.showModal(); }; md.addEventListener("click", function (e) { if (e.target === md) md.close(); });
     $("#rDoneBtn").onclick = function () { $("#rsvDlg").close(); };
+    $("#rCourseSel").onchange = function () { rsvCourse = +this.value || 0; syncMode(); clearBad(); }; ["#rName", "#rFamily", "#rPhone", "#rMode"].forEach(function (i) { $(i).addEventListener("input", clearBad); });
     $("#fRsv").onsubmit = function (ev) {
       ev.preventDefault(); var nm = $("#rName").value.trim(), fm = $("#rFamily").value.trim(), ph = $("#rPhone").value.trim();
-      if (nm.length < 2) return setMsg("#rMsg", "اسمت رو بنویس.", 1); if (fm.length < 2) return setMsg("#rMsg", "نام خانوادگیت رو بنویس.", 1); if (ph.length < 10) return setMsg("#rMsg", "شمارهٔ تلفنت رو کامل بنویس.", 1); var fixed = ""; CRS.forEach(function (c) { if (c.id === rsvCourse && (c.kind === "in" || c.kind === "online")) fixed = c.kind; }); if (!fixed && !$("#rMode").value) return setMsg("#rMsg", "نوع کلاس رو انتخاب کن: حضوری یا آنلاین.", 1);
+      ph = normPhone(ph); if (nm.length < 2) return badField("#rName", "اسمت رو بنویس."); if (fm.length < 2) return badField("#rFamily", "نام خانوادگیت رو بنویس."); if (!phoneOk(ph)) return badField("#rPhone", "شماره موبایل کامل نیست. باید ۱۱ رقم باشه، مثل 09123456789"); var fixed = ""; CRS.forEach(function (c) { if (c.id === rsvCourse && (c.kind === "in" || c.kind === "online")) fixed = c.kind; }); if (!fixed && !$("#rMode").value) return badField("#rMode", "نوع کلاس رو انتخاب کن: حضوری یا آنلاین."); clearBad();
       var btn = $("#rGo"), label = btn.textContent; busy(btn, true, label); setMsg("#rMsg", "");
       api("reserve", { course_id: rsvCourse, name: nm, family: fm, phone: ph, email: $("#rEmail").value.trim(), message: $("#rMsg2").value.trim(), mode: fixed || $("#rMode").value, website: $("#rWeb").value }).then(function (j) {
         busy(btn, false, label); $("#rsvFields").hidden = true; $("#rCourse").hidden = true; $("#rDone").hidden = false; $("#rsvTitle").hidden = true; if (j.status !== "wait") confetti(); $("#rDoneTitle").textContent = j.status === "wait" ? "تو لیست انتظار هستی" : "ثبت‌نامت انجام شد";
@@ -181,6 +188,7 @@
     var m = $("#main"); var keep = window.scrollY; m.textContent = ""; if (S.me.as) { var ib = el("div", "asbar"); ib.appendChild(el("span", "", "داری به‌جای «" + S.me.name + "» کار می‌کنی.")); ib.appendChild(btn("برگشت به مدیر", "sm", function () { view = "ahome"; act({ type: "admin.back" }); })); m.appendChild(ib); } if (!A()) noticeCard(m); if (A()) (VIEWS[view] || VIEWS.ahome)(m); else if (!S.cls) noClass(m); else (VIEWS[view] || home)(m); m.appendChild(verRow()); if (keep) window.scrollTo(0, keep);
   }
   function paintHead() {
+    document.documentElement.classList.toggle("simple", !!window.CY_SIMPLE && A());
     if (A()) { $("#clsName").textContent = "پنل مدیر"; $("#roleChip").textContent = S.me.name; $("#clsBtn").disabled = true; $("#clsBdg").hidden = true; return; }
     $("#clsBtn").disabled = false;
     $("#clsName").textContent = S.cls ? S.cls.name : "هنوز کلاسی نداری";
@@ -223,7 +231,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 23;
+  var VER = 25;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];

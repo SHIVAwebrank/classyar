@@ -44,6 +44,7 @@
       <h2 id="rsvTitle">ثبت‌نام</h2>
       <p class="rg-course" id="rCourse" hidden></p>
       <div id="rsvFields" class="form">
+        <label class="f" id="rCourseBox">دوره<select id="rCourseSel"></select></label>
         <div class="regrow">
           <label class="f">نام<input id="rName" autocomplete="given-name" maxlength="40"></label>
           <label class="f">نام خانوادگی<input id="rFamily" autocomplete="family-name" maxlength="40"></label>
@@ -209,7 +210,7 @@
 <dialog id="dlg" class="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div><div class="acts"><button class="btn sm" value="ok" id="dlgOk">باشه</button><button class="btn sm ghost" value="cancel">بی‌خیال</button></div></form></dialog>
 <dialog id="clsDlg" class="dlg"><div id="clsBody"></div><div class="acts"><button class="btn sm ghost" type="button" id="clsClose">بستن</button></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script>window.CY_SIMPLE=1;document.documentElement.classList.add('simple')</script>
+<script>window.CY_SIMPLE=1</script>
   <script src="assets/mock.js"></script><script src="assets/app.js"></script>
 <script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="127.0.0.1"||location.hostname==="localhost"))addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
 </body>
