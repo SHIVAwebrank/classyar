@@ -379,3 +379,6 @@ details.nw>form{padding-bottom:16px}
 .rgc-l{font-size:.84rem;font-weight:700;color:#2d7260}.rgc-l.full{color:#b3541e}
 .rgc .btn{padding:9px 16px}
 @media (prefers-reduced-motion:reduce){.rgc,.rg-see{animation:none}}
+
+/* v22: پنل مدیر ساده */
+.simple #nav,.simple #bottom,.simple #pwBtn,.simple #pwBtn2{display:none!important}

@@ -141,7 +141,7 @@
   var ALIAS = { notes: "packs", help: "qa" };
   function fixView() { if (ALIAS[view]) view = ALIAS[view]; if (!navItems().some(function (x) { return x[0] === view; })) view = navItems()[0][0]; }
   function navItems() {
-    if (A()) return [["ahome", "خانه", "home"], ["teachers", "معلم‌ها", "users"], ["astudents", "دانش‌آموزها", "file"], ["courses", "ثبت‌نام‌ها", "book"]];
+    if (A()) return window.CY_SIMPLE ? [["courses", "ثبت‌نام‌ها", "book"]] : [["ahome", "خانه", "home"], ["teachers", "معلم‌ها", "users"], ["astudents", "دانش‌آموزها", "file"], ["courses", "ثبت‌نام‌ها", "book"]];
     var t = T(), n = [["home", "خانه", "home"], ["packs", "درس و جزوه", "book"], ["qa", "سوال و کمک", "q"], ["work", "تکلیف", "check"]];
     if (t) n.push(["students", "بچه‌ها", "users"]); return n;
   }
@@ -223,7 +223,7 @@
     if (!T() && S.cls) body.appendChild(btn("خروج از کلاس «" + S.cls.name + "»", "danger", function () { ask("از کلاس «" + S.cls.name + "» بیرون بیای؟ دیگه این کلاس رو نمی‌بینی.", "بیرون می‌آم").then(function (y) { if (y) api("leave_class", { class_id: S.cls.id }).then(function () { d.close(); return refresh(); }, function (e) { toast(e.message, 1); }); }); }));
     d.showModal();
   }
-  var VER = 21;
+  var VER = 22;
   function doUpdate() {
     toast("دارم نسخه‌ی جدید رو می‌گیرم…");
     var jobs = [];
@@ -833,7 +833,7 @@
     lk.appendChild(el("p", "hint", "این لینک رو تو بایو اینستاگرام، پاسخ خودکار واتساپ یا کانال بذار تا همه به‌جای دایرکت، همین فرم رو پر کنن."));
     var url = location.origin + location.pathname, ub = el("input", "urlbox"); ub.readOnly = true; ub.value = url; ub.onfocus = function () { ub.select(); }; ub.setAttribute("aria-label", "لینک ثبت‌نام");
     var cb = btn("کپی لینک", "", function () { function ok() { toast("لینک کپی شد."); } try { navigator.clipboard.writeText(url).then(ok, function () { ub.select(); toast("لینک انتخاب شد؛ کپی کن."); }); } catch (e) { ub.select(); toast("لینک انتخاب شد؛ کپی کن."); } });
-    lk.append(ub, cb); p.appendChild(lk);
+    lk.append(ub, cb); if (!window.CY_SIMPLE) p.appendChild(lk);
     var courses = S.courses || [], resvs = S.resvs || [], CN = {}; courses.forEach(function (c) { CN[c.id] = c.title; });
     var SL = { "new": "جدید", confirmed: "تماس گرفته شد", wait: "لیست انتظار", cancelled: "لغو شد" };
     var rh = el("div", "pagehead sech"); rh.appendChild(el("h2", "", "ثبت‌نام‌ها (" + fa(resvs.length) + ")")); p.appendChild(rh);
