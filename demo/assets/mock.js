@@ -185,7 +185,7 @@
   function nextOf() { var i = CYCLE.map(function (x) { return x[0]; }).indexOf(D.meId); return CYCLE[(i + 1) % CYCLE.length]; }
   window.cyDemoAs = function (id) { D.meId = id; D.cur = 0; save(); location.hash = ""; location.reload(); };
   function swap() { if (!D.meId || !D.U[D.meId]) return; var nx = nextOf(); ["pwBtn", "pwBtn2"].forEach(function (id) { var e = document.getElementById(id); if (!e || e.dataset.demo === String(D.meId)) return; e.dataset.demo = String(D.meId); e.textContent = "دیدن به‌عنوان " + nx[1]; e.onclick = function (ev) { ev.stopImmediatePropagation(); window.cyDemoAs(nextOf()[0]); }; }); }
-  setInterval(swap, 400);
+  if (!window.CY_SIMPLE) setInterval(swap, 400);
   window.cyDemoOpen = function (role) {
     window.cyOpenLogin();
     setTimeout(function () {
